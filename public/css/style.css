@@ -1553,3 +1553,83 @@ html[data-theme="dark"] .op-row { color: #fbf8f0; }
 @media (max-width: 520px) {
   .hero-stats { grid-template-columns: 1fr; }
 }
+
+/* ---------- تقویم انتخاب تاریخ شمسی ---------- */
+.date-field { display: flex; gap: 8px; align-items: stretch; }
+.date-field input { flex: 1 1 auto; min-width: 0; }
+.date-btn {
+  flex: 0 0 auto; width: 48px; min-height: 44px;
+  display: grid; place-items: center;
+  border-radius: 13px; border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink-2); cursor: pointer;
+  transition: border-color .18s ease, color .18s ease, background .18s ease, transform .12s ease;
+}
+.date-btn:hover { border-color: var(--gold); color: var(--gold-dark); background: var(--gold-soft); }
+.date-btn:active { transform: scale(.94); }
+.date-btn:focus-visible { outline: 3px solid rgba(196, 154, 63, .5); outline-offset: 2px; }
+.date-btn[aria-expanded="true"] { background: var(--ink-2); color: var(--gold-bright); border-color: var(--ink-2); }
+
+.jalali-picker {
+  position: fixed; z-index: 1200;
+  width: min(348px, calc(100vw - 20px));
+  max-height: calc(100dvh - 24px); overflow-y: auto;
+  background: var(--paper); color: var(--text);
+  border: 1px solid var(--line); border-radius: 20px;
+  box-shadow: var(--shadow-lift); padding: 14px;
+}
+.jp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.jp-title { flex: 1; text-align: center; font-weight: 900; font-size: 1.02rem; color: var(--ink-2); }
+.jp-nav {
+  flex: 0 0 auto; width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: var(--stone); color: var(--ink-2);
+  font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+.jp-nav:hover { border-color: var(--gold); color: var(--gold-dark); }
+.jp-nav:focus-visible, .jp-action:focus-visible { outline: 3px solid rgba(196, 154, 63, .5); outline-offset: 1px; }
+.jp-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.jp-controls label { display: grid; gap: 4px; font-size: .82rem; font-weight: 800; color: var(--ink-2); }
+.jp-controls select { min-height: 40px; padding: 7px 10px; border-radius: 11px; font: inherit; font-weight: 700; }
+.jp-week, .jp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.jp-week { margin-bottom: 6px; }
+.jp-week span { text-align: center; font-size: .68rem; font-weight: 800; color: var(--muted); }
+.jp-empty { min-height: 40px; }
+.jp-day {
+  min-height: 40px; padding: 0;
+  border-radius: 11px; border: 1px solid transparent;
+  background: transparent; color: var(--text);
+  font: inherit; font-weight: 700; font-size: .92rem; cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.jp-day:hover { background: var(--gold-soft); color: var(--ink-2); }
+.jp-day:focus-visible { outline: 3px solid rgba(196, 154, 63, .55); outline-offset: 1px; }
+.jp-day.is-today { border-color: var(--gold); color: var(--gold-dark); }
+.jp-day.is-selected { background: var(--ink-2); color: var(--gold-bright); border-color: var(--ink-2); }
+.jp-foot { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.jp-action {
+  flex: 1 1 auto; min-height: 40px; padding: 7px 10px;
+  border-radius: 11px; border: 1px solid var(--line);
+  background: var(--stone); color: var(--ink-2);
+  font: inherit; font-weight: 800; font-size: .85rem; cursor: pointer;
+}
+.jp-action:hover { border-color: var(--gold); color: var(--gold-dark); }
+.jp-action--today { background: var(--gold); border-color: var(--gold); color: #241a05; }
+.jp-action--today:hover { background: var(--gold-bright); color: #241a05; }
+
+html[data-theme="dark"] .date-btn { background: #262019; color: #f2ead8; border-color: var(--line); }
+html[data-theme="dark"] .date-btn:hover { color: var(--gold-bright); border-color: var(--gold); background: #2c261e; }
+html[data-theme="dark"] .date-btn[aria-expanded="true"] { background: var(--gold); color: #241a05; border-color: var(--gold); }
+html[data-theme="dark"] .jalali-picker { background: #241e17; }
+html[data-theme="dark"] .jp-title,
+html[data-theme="dark"] .jp-controls label { color: #f2ead8; }
+html[data-theme="dark"] .jp-nav,
+html[data-theme="dark"] .jp-action { background: #2c261e; color: #f2ead8; }
+html[data-theme="dark"] .jp-nav:hover,
+html[data-theme="dark"] .jp-action:hover { color: var(--gold-bright); border-color: var(--gold); }
+html[data-theme="dark"] .jp-action--today { background: var(--gold); color: #241a05; }
+html[data-theme="dark"] .jp-week span { color: #b7ab92; }
+html[data-theme="dark"] .jp-day { color: #f2ead8; }
+html[data-theme="dark"] .jp-day:hover { background: #3a3226; color: #fff; }
+html[data-theme="dark"] .jp-day.is-today { color: var(--gold-bright); border-color: var(--gold); }
+html[data-theme="dark"] .jp-day.is-selected { background: var(--gold); color: #241a05; border-color: var(--gold); }

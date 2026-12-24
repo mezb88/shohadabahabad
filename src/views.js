@@ -97,7 +97,7 @@ function martyrAvatar(martyr, className = '') {
   return `<div class="avatar ${esc(className)}" aria-hidden="true"><span>${esc(initials(martyr.fullName))}</span><small>شهید</small></div>`;
 }
 
-const ASSET_V = '8';
+const ASSET_V = '9';
 
 function publicLayout({ title, description, body, currentPath = '/', ogImage = '', ogType = 'website', canonicalPath = '', robotsMeta = 'index,follow', jsonLd = null, siteUrl = '', settings = {} }) {
   const siteTitle = siteNameOf(settings);
@@ -193,6 +193,7 @@ function publicLayout({ title, description, body, currentPath = '/', ogImage = '
     <button type="button" class="bottom-item" id="pwa-install" hidden>${downloadSvg}<span>نصب اپ</span></button>
   </nav>
   <script src="/js/main.js?v=${ASSET_V}" defer></script>
+  <script src="/js/jalali-picker.js?v=${ASSET_V}" defer></script>
 </body>
 </html>`;
 }
@@ -595,6 +596,7 @@ function adminLayout({ title, admin, body, currentPath = '/admin', csrfToken, no
     </main>
   </div>
   <script src="/js/main.js?v=${ASSET_V}" defer></script>
+  <script src="/js/jalali-picker.js?v=${ASSET_V}" defer></script>
 </body>
 </html>`;
 }
@@ -632,6 +634,12 @@ function dashboardPage({ admin, csrfToken, stats, modeLabel, dbWarning, recentMa
   return adminLayout({ title: 'داشبورد', admin, body, currentPath: '/admin', csrfToken, notice });
 }
 
+const icoCalendar = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`;
+
+function datePickerButton(id, label) {
+  return `<button type="button" class="date-btn" data-date-picker-btn data-target="${id}" aria-label="انتخاب ${label} از تقویم" aria-haspopup="dialog" aria-expanded="false" title="انتخاب از تقویم">${icoCalendar}</button>`;
+}
+
 function martyrFormFields({ martyr = {}, errors = [] }) {
   const v = (field) => esc(martyr[field] ?? '');
   return `
@@ -653,7 +661,11 @@ function martyrFormFields({ martyr = {}, errors = [] }) {
       </div>
       <div class="field">
         <label for="birthDate">تاریخ تولد</label>
-        <input id="birthDate" name="birthDate" type="text" maxlength="30" value="${v('birthDate')}" placeholder="۱۳۴۶ یا ۱۳۴۶/۰۲/۱۰">
+        <div class="date-field">
+          <input id="birthDate" name="birthDate" type="text" maxlength="30" value="${v('birthDate')}" placeholder="۱۳۴۶ یا ۱۳۴۶/۰۲/۱۰" autocomplete="off" inputmode="numeric" data-jalali-date>
+          ${datePickerButton('birthDate', 'تاریخ تولد')}
+        </div>
+        <small class="hint">دستی بنویسید یا از تقویم انتخاب کنید؛ برای دانستن فقط سال، کافی است سال را بنویسید.</small>
       </div>
       <div class="field">
         <label for="birthPlace">محل تولد</label>
@@ -677,7 +689,11 @@ function martyrFormFields({ martyr = {}, errors = [] }) {
     <div class="fgrid">
       <div class="field">
         <label for="martyrdomDate">تاریخ شهادت</label>
-        <input id="martyrdomDate" name="martyrdomDate" type="text" maxlength="30" value="${v('martyrdomDate')}" placeholder="۱۳۶۵/۱۰/۱۸">
+        <div class="date-field">
+          <input id="martyrdomDate" name="martyrdomDate" type="text" maxlength="30" value="${v('martyrdomDate')}" placeholder="۱۳۶۵/۱۰/۱۸" autocomplete="off" inputmode="numeric" data-jalali-date>
+          ${datePickerButton('martyrdomDate', 'تاریخ شهادت')}
+        </div>
+        <small class="hint">دستی بنویسید یا از تقویم انتخاب کنید.</small>
       </div>
       <div class="field">
         <label for="martyrdomPlace">محل شهادت</label>
