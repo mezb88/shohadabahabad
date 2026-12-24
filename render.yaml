@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: shohadabahabad
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      # رشته اتصال pooled دیتابیس Neon را هنگام ساخت Blueprint وارد کنید (در گیت کامیت نکنید)
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        value: admin
+      # رمز مدیر اولیه را هنگام ساخت وارد کنید؛ بعد از اولین ورود از پنل عوضش کنید
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: KEEP_AWAKE
+        value: "true"
