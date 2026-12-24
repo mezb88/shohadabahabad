@@ -48,6 +48,10 @@ function faNum(n) {
   try { return new Intl.NumberFormat('fa-IR').format(n); } catch { return String(n); }
 }
 
+function siteNameOf(settings) {
+  return ((settings && settings.siteTitle) || '').trim() || 'شهدای شهرستان بهاباد';
+}
+
 /* لالهٔ یادمان — طاقچهٔ سنگی با گل لاله */
 const tulipSvg = `<svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
   <path d="M10 58V32C10 18 12 8 32 4c20 4 22 14 22 28v26" fill="none" stroke="#c9a45c" stroke-width="3"/>
@@ -78,6 +82,7 @@ const icoUsers = `<svg ${sideIcoAttrs}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 
 const icoUser = `<svg ${sideIcoAttrs}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
 const icoActivity = `<svg ${sideIcoAttrs}><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`;
 const icoExternal = `<svg ${sideIcoAttrs}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>`;
+const icoSliders = `<svg ${sideIcoAttrs}><path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M21 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>`;
 
 function martyrAvatar(martyr, className = '') {
   const isHero = String(className).includes('hero');
@@ -94,28 +99,33 @@ function martyrAvatar(martyr, className = '') {
 
 const ASSET_V = '7';
 
-function publicLayout({ title, description, body, currentPath = '/', ogImage = '', ogType = 'website', canonicalPath = '', robotsMeta = 'index,follow', jsonLd = null, siteUrl = '' }) {
-  const siteTitle = 'شهدای شهرستان بهاباد';
+function publicLayout({ title, description, body, currentPath = '/', ogImage = '', ogType = 'website', canonicalPath = '', robotsMeta = 'index,follow', jsonLd = null, siteUrl = '', settings = {} }) {
+  const siteTitle = siteNameOf(settings);
   const fullTitle = title ? `${title} | ${siteTitle}` : `${siteTitle} — آرشیو زندگینامه و وصیت‌نامه شهدا`;
-  const desc = description || 'آرشیو اینترنتی زندگینامه، وصیت‌نامه و یاد شهدای شهرستان بهاباد استان یزد؛ گل‌های لاله‌ای که برای اسلام و ایران جان دادند.';
+  const desc = description || String(settings.siteDescription || '').trim();
+  const taglineHtml = String(settings.siteTagline || '').trim() ? `<small>${esc(settings.siteTagline)}</small>` : '';
+  const footerTextHtml = String(settings.footerText || '').trim() ? `<p>${esc(settings.footerText).replace(/\n/g, '<br>')}</p>` : '';
+  const footerQuoteHtml = String(settings.footerQuote || '').trim()
+    ? `<div class="foot-quote"><strong>یادمان</strong><blockquote>«${esc(settings.footerQuote).replace(/\n/g, '<br>')}»</blockquote>${String(settings.footerQuoteAuthor || '').trim() ? `<span>${esc(settings.footerQuoteAuthor)}</span>` : ''}</div>`
+    : '';
   return `<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(fullTitle)}</title>
-  <meta name="description" content="${esc(desc)}">
+  ${desc ? `<meta name="description" content="${esc(desc)}">` : ''}
   <meta name="robots" content="${esc(robotsMeta)}">
   ${canonicalPath ? `<link rel="canonical" href="${esc(siteUrl ? `${siteUrl}${canonicalPath}` : canonicalPath)}">` : ''}
   <meta name="theme-color" content="#141210">
   <meta property="og:type" content="${esc(ogType)}">
   <meta property="og:locale" content="fa_IR">
   <meta property="og:title" content="${esc(fullTitle)}">
-  <meta property="og:description" content="${esc(desc)}">
+  ${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}
   ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}">` : ''}
   <meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}">
   <meta name="twitter:title" content="${esc(fullTitle)}">
-  <meta name="twitter:description" content="${esc(desc)}">
+  ${desc ? `<meta name="twitter:description" content="${esc(desc)}">` : ''}
   ${ogImage ? `<meta name="twitter:image" content="${esc(ogImage)}">` : ''}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\u003c')}</script>` : ''}
@@ -134,8 +144,8 @@ function publicLayout({ title, description, body, currentPath = '/', ogImage = '
       <a class="brand" href="/">
         ${tulipSvg}
         <span class="brand-text">
-          <strong>شهدای بهاباد</strong>
-          <small>آرشیو یادمان شهرستان بهاباد ـ یزد</small>
+          <strong>${esc(siteTitle)}</strong>
+          ${taglineHtml}
         </span>
       </a>
       ${themeToggleButton('theme-toggle--head')}
@@ -155,11 +165,11 @@ function publicLayout({ title, description, body, currentPath = '/', ogImage = '
     ${body}
   </main>
   <footer class="site-foot">
-    <div class="foot-mega" aria-hidden="true">شهدای بهاباد</div>
+    <div class="foot-mega" aria-hidden="true">${esc(siteTitle)}</div>
     <div class="wrap foot-grid">
       <div class="foot-brand">
-        <div class="brand brand--foot">${tulipSvg}<span class="brand-text"><strong>شهدای شهرستان بهاباد</strong><small>به یاد لاله‌هایی که رفتند تا بمانیم</small></span></div>
-        <p>این آرشیو با هدف زنده نگه داشتن یاد و نام شهدای شهرستان بهاباد استان یزد ساخته شده است. اطلاعات اولیه از منابع محلی منتشرشده گردآوری شده و در حال تکمیل با اسناد خانواده‌ها و بنیاد شهید است.</p>
+        <div class="brand brand--foot">${tulipSvg}<span class="brand-text"><strong>${esc(siteTitle)}</strong>${taglineHtml}</span></div>
+        ${footerTextHtml}
       </div>
       <nav class="foot-links" aria-label="پیوندهای پایین صفحه">
         <strong>دسترسی سریع</strong>
@@ -168,11 +178,7 @@ function publicLayout({ title, description, body, currentPath = '/', ogImage = '
         <a href="/about">دربارهٔ بهاباد</a>
         <a href="/admin/login">پنل مدیریت</a>
       </nav>
-      <div class="foot-quote">
-        <strong>یادمان</strong>
-        <blockquote>«شهادت، رسیدن به لقاءالله است.»</blockquote>
-        <span>طلبه شهید محمدمهدی جلیلی</span>
-      </div>
+      ${footerQuoteHtml}
     </div>
     <div class="wrap foot-bar">
       <span>© <span data-fa-year>${esc(currentPersianYear())}</span> ـ آرشیو شهدای شهرستان بهاباد یزد</span>
@@ -209,24 +215,31 @@ function martyrCard(martyr, index = 0) {
   </article>`;
 }
 
-function homePage({ featured, totalRecords, operations, siteUrl = '' }) {
+function homePage({ featured, totalRecords, operations, siteUrl = '', settings = {} }) {
+  const siteName = siteNameOf(settings);
   const heroMartyr = featured && featured[0] ? featured[0] : null;
+  const heroLines = String(settings.heroTitle || '').split('\n').map((line) => line.trim()).filter(Boolean);
+  const heroTitleHtml = heroLines.length
+    ? heroLines.map((line, idx) => (idx === heroLines.length - 1 && heroLines.length > 1 ? `<span class="hero-title-accent">${esc(line)}</span>` : esc(line))).join('<br>')
+    : esc(siteName);
+  const heroQuote = String(settings.heroQuote || '').trim();
+  const heroQuoteAuthor = String(settings.heroQuoteAuthor || '').trim();
+  const showManifesto = Boolean(String(settings.homeAboutTitle || '').trim() || String(settings.homeAboutText || '').trim());
   const body = `
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="kicker"><span class="kicker-line" aria-hidden="true"></span>به یاد بیش از یکصد شهید شهرستان بهاباد</p>
-        <h1 class="hero-title">گل‌های لاله‌ای که رفتند<br><span class="hero-title-accent">تا ما بمانیم</span></h1>
-        <p class="hero-lead">آرشیو زندگینامه، وصیت‌نامه و خاطرات شهدای شهرستان بهاباد در استان یزد؛ از طلبه و دانش‌آموزی که در جبهه ماندگار شدند تا جهادگرانی که راه را نشان دادند.</p>
+        ${String(settings.heroKicker || '').trim() ? `<p class="kicker"><span class="kicker-line" aria-hidden="true"></span>${esc(settings.heroKicker)}</p>` : ''}
+        <h1 class="hero-title">${heroTitleHtml}</h1>
+        ${String(settings.heroLead || '').trim() ? `<p class="hero-lead">${esc(settings.heroLead)}</p>` : ''}
         <form class="hero-search" action="/martyrs" method="get" role="search">
           <label class="sr-only" for="home-q">جستجوی نام شهید</label>
           <input id="home-q" name="q" type="search" placeholder="نام شهید، عملیات یا منطقه را جستجو کنید…" autocomplete="off">
           <button type="submit">جستجو</button>
         </form>
         <div class="hero-stats" aria-label="آمار آرشیو">
-          <div class="hstat"><strong>۱۱۰+</strong><span>شهید شهرستان به روایت منابع محلی</span></div>
-          <div class="hstat"><strong>${esc(faNum(totalRecords))}</strong><span>پروندهٔ منتشرشده در این آرشیو</span></div>
-          <div class="hstat"><strong>۲۰۰</strong><span>کیلومتری جنوب‌شرقی شهر یزد</span></div>
+          <div class="hstat"><strong>${esc(faNum(totalRecords))}</strong><span>پروندهٔ منتشرشده</span></div>
+          <div class="hstat"><strong>${esc(faNum((operations || []).length))}</strong><span>عملیات ثبت‌شده</span></div>
         </div>
       </div>
       <div class="monument rv">
@@ -234,61 +247,48 @@ function homePage({ featured, totalRecords, operations, siteUrl = '' }) {
           ${heroMartyr ? martyrAvatar(heroMartyr, 'hero') : tulipSvg}
         </div>
         ${heroMartyr ? `<a class="monument-cap" href="/martyrs/${esc(encodeURIComponent(heroMartyr.slug))}"><small>از پرونده‌های این آرشیو</small><strong>شهید ${esc(heroMartyr.fullName)}</strong></a>` : ''}
-        <blockquote class="hero-quote">
-          <p>«شهادت عبارت است از تعیین ملاک و میزان و الگو برای زندگی؛ شهادت رسیدن به لقاءالله است.»</p>
-          <cite>طلبه شهید محمدمهدی جلیلی ـ بهاباد</cite>
-        </blockquote>
+        ${heroQuote ? `<blockquote class="hero-quote"><p>«${esc(heroQuote)}»</p>${heroQuoteAuthor ? `<cite>${esc(heroQuoteAuthor)}</cite>` : ''}</blockquote>` : ''}
       </div>
     </div>
   </section>
 
-  <section class="section wrap">
+  ${featured && featured.length ? `<section class="section wrap">
     <div class="sec-head rv">
       <div>
-        <p class="sec-kicker">از میان پرونده‌های آرشیو</p>
-        <h2>ستارگان آسمان بهاباد</h2>
+        ${String(settings.featuredKicker || '').trim() ? `<p class="sec-kicker">${esc(settings.featuredKicker)}</p>` : ''}
+        <h2>${esc(String(settings.featuredTitle || '').trim() || 'پرونده‌های شهدا')}</h2>
       </div>
       <a class="btn btn--line" href="/martyrs">مشاهدهٔ همهٔ شهدا</a>
     </div>
-    <div class="cards">${featured.map((m, i) => martyrCard(m, i)).join('') || '<p class="empty-note">هنوز پرونده‌ای منتشر نشده است.</p>'}</div>
-  </section>
+    <div class="cards">${featured.map((m, idx) => martyrCard(m, idx)).join('')}</div>
+  </section>` : ''}
 
   ${operations && operations.length ? `<section class="ops wrap" aria-label="عملیات‌ها">
     <div class="sec-head sec-head--small rv">
       <div>
-        <p class="sec-kicker">نمایهٔ عملیات‌ها</p>
         <h2>عملیات‌ها</h2>
       </div>
     </div>
     <div class="ops-index">${operations.map((op) => `<a class="op-row" href="/martyrs?operation=${esc(encodeURIComponent(op))}"><span>${esc(op)}</span><span class="arr" aria-hidden="true">←</span></a>`).join('')}</div>
   </section>` : ''}
 
-  <section class="manifesto">
-    <div class="wrap manifesto-grid">
+  ${showManifesto ? `<section class="manifesto">
+    <div class="wrap manifesto-grid manifesto-grid--single">
       <div class="rv">
-        <p class="sec-kicker sec-kicker--light">زادگاه عالمان و شهیدان</p>
-        <h2>بهاباد؛ شهر ملا عبدالله و لاله‌ها</h2>
-        <p>بهاباد در دویست کیلومتری جنوب‌شرقی یزد قرار دارد و زادگاه ملاعبدالله بهابادی یزدی، صاحب «حاشیه ملاعبدالله» در منطق است؛ کتابی که نسل‌ها در حوزه‌ها خوانده‌اند. این شهرستان در سال‌های دفاع مقدس نیز بیش از یکصد و ده شهید تقدیم اسلام و ایران کرده است.</p>
-        <a class="btn btn--gold" href="/about">بیشتر دربارهٔ بهاباد بدانید</a>
-      </div>
-      <div class="manifest-card rv" style="--d:120ms">
-        <h3>این آرشیو برای چیست؟</h3>
-        <ul class="manifest-list">
-          <li>ثبت زندگینامه و وصیت‌نامهٔ شهدای شهرستان</li>
-          <li>قابل جستجو شدن نام هر شهید در گوگل</li>
-          <li>تکمیل تدریجی با عکس و اسناد خانواده‌ها</li>
-        </ul>
+        ${String(settings.homeAboutTitle || '').trim() ? `<h2>${esc(settings.homeAboutTitle)}</h2>` : ''}
+        ${String(settings.homeAboutText || '').trim() ? paragraphs(settings.homeAboutText) : ''}
+        <a class="btn btn--gold" href="/about">دربارهٔ این آرشیو</a>
       </div>
     </div>
-  </section>`;
+  </section>` : ''}`;
   return publicLayout({
-    title: '', body, currentPath: '/', canonicalPath: '/', siteUrl,
+    title: '', body, currentPath: '/', canonicalPath: '/', siteUrl, settings,
     jsonLd: siteUrl ? {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       '@id': `${siteUrl}/#website`,
       url: `${siteUrl}/`,
-      name: 'شهدای شهرستان بهاباد',
+      name: siteName,
       inLanguage: 'fa-IR',
       potentialAction: {
         '@type': 'SearchAction',
@@ -309,13 +309,14 @@ function pageUrl(page, { q = '', operation = '', role = '' } = {}) {
   return `/martyrs${qs ? `?${qs}` : ''}`;
 }
 
-function martyrListPage({ items, total, q, operation, role, operations, roles, page, totalPages, siteUrl = '' }) {
+function martyrListPage({ items, total, q, operation, role, operations, roles, page, totalPages, siteUrl = '', settings = {} }) {
+  const siteName = siteNameOf(settings);
   const body = `
   <section class="page-hero">
     <div class="wrap">
       <p class="sec-kicker sec-kicker--light">آرشیو شهدا</p>
-      <h1>شهدای شهرستان بهاباد</h1>
-      <p>نام شهید مورد نظر را جستجو کنید یا بر اساس عملیات و سمت فیلتر کنید. روی هر کارت، زندگینامه و وصیت‌نامهٔ شهید را بخوانید.</p>
+      <h1>${esc(siteName)}</h1>
+      ${String(settings.listIntro || '').trim() ? `<p>${esc(settings.listIntro)}</p>` : ''}
     </div>
   </section>
   <section class="wrap section--tight">
@@ -358,6 +359,7 @@ function martyrListPage({ items, total, q, operation, role, operations, roles, p
     description: 'فهرست شهدای شهرستان بهاباد استان یزد همراه با زندگینامه و وصیت‌نامه.',
     body,
     currentPath: '/martyrs',
+    settings,
     canonicalPath: page > 1 ? `/martyrs?page=${page}` : '/martyrs',
     robotsMeta: (q || operation || role) ? 'noindex,follow' : 'index,follow',
     siteUrl,
@@ -379,7 +381,7 @@ function factItem(label, value) {
   return `<div class="fact"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
 }
 
-function martyrDetailPage({ martyr, related, siteUrl = '' }) {
+function martyrDetailPage({ martyr, related, siteUrl = '', settings = {} }) {
   const facts = [
     factItem('نام پدر', martyr.fatherName),
     factItem('تاریخ تولد', martyr.birthDate),
@@ -389,7 +391,8 @@ function martyrDetailPage({ martyr, related, siteUrl = '' }) {
     factItem('عملیات', martyr.operation),
     factItem('سمت / نقش', martyr.role),
   ].join('');
-  const description = `${martyr.biography || 'زندگینامه شهید ' + martyr.fullName + ' از شهدای شهرستان بهاباد یزد.'}`.replace(/\s+/g, ' ').slice(0, 160);
+  const fallbackDesc = String(settings.siteDescription || '').trim() || `شهید ${martyr.fullName}`;
+  const description = `${martyr.biography || fallbackDesc}`.replace(/\s+/g, ' ').slice(0, 160);
   const body = `
   <section class="mhero">
     <div class="wrap">
@@ -450,6 +453,7 @@ function martyrDetailPage({ martyr, related, siteUrl = '' }) {
     siteUrl,
     ogType: 'article',
     ogImage: absoluteImage,
+    settings,
     jsonLd: siteUrl ? {
       '@context': 'https://schema.org',
       '@graph': [
@@ -464,89 +468,66 @@ function martyrDetailPage({ martyr, related, siteUrl = '' }) {
   });
 }
 
-function aboutPage(siteUrl = '') {
+function aboutPage(siteUrl = '', settings = {}) {
+  const siteName = siteNameOf(settings);
+  const aboutTitle = String(settings.aboutTitle || '').trim() || `دربارهٔ ${siteName}`;
+  const aboutText = String(settings.aboutText || '').trim();
   const body = `
   <section class="page-hero">
     <div class="wrap">
-      <p class="sec-kicker sec-kicker--light">دربارهٔ بهاباد</p>
-      <h1>سرزمین عالمان و شهیدان</h1>
-      <p>شهرستان بهاباد در فاصلهٔ ۲۰۰ کیلومتری جنوب‌شرقی شهر یزد قرار دارد و در سال‌های دفاع مقدس بیش از یکصد و ده شهید تقدیم انقلاب اسلامی کرده است.</p>
+      <p class="sec-kicker sec-kicker--light">درباره</p>
+      <h1>${esc(aboutTitle)}</h1>
     </div>
   </section>
   <section class="wrap stack">
-    <article class="article rv">
-      <span class="article-num" aria-hidden="true">۰۱</span>
-      <div>
-        <h2>ملا عبدالله بهابادی</h2>
-        <p>ملاعبدالله بن شهاب‌الدین حسین بهابادی یزدی، معروف به ملاعبدالله صاحب حاشیه (درگذشته در قرن دهم هجری)، از عالمان برجستهٔ شیعه و زادهٔ بهاباد است. «حاشیه ملاعبدالله» او بر منطق، از کتاب‌های مشهور حوزه‌های علمیه است و طلبه شهید محمدمهدی جلیلی همین کتاب را در یک ماه به پایان رساند.</p>
-        <p>مزار ملاعبدالله بهابادی در بهاباد زیارتگاه مردم منطقه است و قرآن خطی منسوب به او، مشهور به «قرآن ملاعبدالله»، از یادگارهای این خاندان علمی به شمار می‌رود.</p>
-      </div>
-    </article>
-    <article class="article rv">
-      <span class="article-num" aria-hidden="true">۰۲</span>
-      <div>
-        <h2>هدف این آرشیو</h2>
-        <p>این تارنما برای زنده نگه داشتن نام و یاد شهدای شهرستان بهاباد ساخته شده است: ثبت زندگینامه، وصیت‌نامه، عملیات و خاطرات هر شهید، به‌صورت جداگانه و قابل جستجو در گوگل؛ تا نسل امروز و فرزندان شهدا بتوانند به‌راحتی به سیرهٔ آنان دسترسی پیدا کنند.</p>
-        <p>پرونده‌های اولیهٔ این آرشیو از منابع محلی منتشرشده گردآوری شده‌اند و به‌تدریج با عکس، سند و خاطرات ارسالی خانواده‌های معظم شهدا و بنیاد شهید شهرستان تکمیل می‌شوند. اگر اطلاعات یا عکسی از شهیدی دارید که در این آرشیو نیست یا نیاز به اصلاح دارد، از طریق مدیر سایت پیگیری کنید تا پس از بررسی منتشر شود.</p>
-      </div>
-    </article>
-    <article class="article rv">
-      <span class="article-num" aria-hidden="true">۰۳</span>
-      <div>
-        <h2>منابع اولیه</h2>
-        <ul class="source-list">
-          <li><a href="https://oroojbahabad.blogfa.com/" target="_blank" rel="noopener noreferrer">وبلاگ یادمان شهدای شهرستان بهاباد (عروج بهاباد)</a></li>
-          <li><a href="https://defapress.ir/fa/news/577969/" target="_blank" rel="noopener noreferrer">خبرگزاری دفاع مقدس ـ روزشمار دفاع مقدس</a></li>
-          <li><a href="https://www.yazdinews.ir/12788/" target="_blank" rel="noopener noreferrer">یزدی‌نیوز ـ یادوارهٔ شهدای بهاباد</a></li>
-        </ul>
-        <p class="muted">توجه: برای انتشار رسمی و استناد نهایی، مشخصات هر شهید باید با پروندهٔ بنیاد شهید و امور ایثارگران شهرستان بهاباد تطبیق داده شود.</p>
-      </div>
-    </article>
+    ${aboutText ? `<article class="reading rv"><h2>${esc(aboutTitle)}</h2><div class="reading-body">${paragraphs(aboutText)}</div></article>` : '<div class="empty-state"><h3>هنوز محتوایی ثبت نشده است</h3><p>مدیر سایت می‌تواند متن این صفحه را از بخش «تنظیمات سایت» در پنل مدیریت بنویسد.</p></div>'}
   </section>`;
   return publicLayout({
-    title: 'دربارهٔ بهاباد و این آرشیو',
-    description: 'دربارهٔ شهرستان بهاباد یزد، ملاعبدالله بهابادی و هدف آرشیو شهدای بهاباد.',
+    title: aboutTitle,
+    description: String(settings.siteDescription || '').trim(),
     body,
     currentPath: '/about',
     canonicalPath: '/about',
     siteUrl,
+    settings,
     jsonLd: siteUrl ? {
       '@context': 'https://schema.org',
       '@graph': [
-        { '@type': 'WebPage', '@id': `${siteUrl}/about#webpage`, url: `${siteUrl}/about`, name: 'درباره بهاباد و شهدای بهاباد', inLanguage: 'fa-IR' },
+        { '@type': 'WebPage', '@id': `${siteUrl}/about#webpage`, url: `${siteUrl}/about`, name: aboutTitle, inLanguage: 'fa-IR' },
         { '@type': 'BreadcrumbList', itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'خانه', item: `${siteUrl}/` },
-          { '@type': 'ListItem', position: 2, name: 'درباره بهاباد', item: `${siteUrl}/about` },
+          { '@type': 'ListItem', position: 2, name: 'درباره', item: `${siteUrl}/about` },
         ] },
       ],
     } : null,
   });
 }
 
-function notFoundPage() {
+function notFoundPage(settings = {}) {
   const body = `<section class="wrap oops">
     <div class="oops-num" aria-hidden="true">۴۰۴</div>
     <h1>این صفحه پیدا نشد</h1>
     <p>ممکن است لینک تغییر کرده باشد یا پروندهٔ شهید هنوز منتشر نشده باشد.</p>
     <a class="btn btn--dark" href="/martyrs">مشاهدهٔ فهرست شهدا</a>
   </section>`;
-  return publicLayout({ title: 'صفحه پیدا نشد', description: 'صفحه مورد نظر یافت نشد.', body, currentPath: '/', robotsMeta: 'noindex,follow' });
+  return publicLayout({ title: 'صفحه پیدا نشد', description: 'صفحه مورد نظر یافت نشد.', body, currentPath: '/', robotsMeta: 'noindex,follow', settings });
 }
 
-function errorPage() {
+function errorPage(settings = {}) {
   const body = `<section class="wrap oops">
     <h1>خطایی رخ داد</h1>
     <p>لطفاً چند دقیقهٔ دیگر دوباره تلاش کنید.</p>
     <a class="btn btn--dark" href="/">بازگشت به خانه</a>
   </section>`;
-  return publicLayout({ title: 'خطای سرور', description: 'خطایی رخ داد.', body, currentPath: '/', robotsMeta: 'noindex,follow' });
+  return publicLayout({ title: 'خطای سرور', description: 'خطایی رخ داد.', body, currentPath: '/', robotsMeta: 'noindex,follow', settings });
 }
 
-function loginPage({ csrfToken, error = '', next = '/admin' }) {
+function loginPage({ csrfToken, error = '', next = '/admin', settings = {} }) {
+  const siteName = siteNameOf(settings);
   const body = `<section class="login-wrap">
     <div class="login-card rv">
       <div class="login-mark">${tulipSvg}</div>
-      <p class="sec-kicker">آرشیو شهدای شهرستان بهاباد</p>
+      <p class="sec-kicker">${esc(siteName)}</p>
       <h1>ورود به پنل مدیریت</h1>
       ${error ? `<div class="alert alert-danger" role="alert">${esc(error)}</div>` : ''}
       <form method="post" action="/admin/login" autocomplete="on">
@@ -561,7 +542,7 @@ function loginPage({ csrfToken, error = '', next = '/admin' }) {
       <a class="back-link" href="/">بازگشت به سایت</a>
     </div>
   </section>`;
-  return publicLayout({ title: 'ورود مدیر', description: 'ورود مدیران آرشیو شهدای بهاباد.', body, currentPath: '/admin/login', robotsMeta: 'noindex,nofollow' });
+  return publicLayout({ title: 'ورود مدیر', description: 'ورود مدیران آرشیو شهدای بهاباد.', body, currentPath: '/admin/login', robotsMeta: 'noindex,nofollow', settings });
 }
 
 // ---------------- Admin ----------------
@@ -591,6 +572,7 @@ function adminLayout({ title, admin, body, currentPath = '/admin', csrfToken, no
         <a href="/admin/martyrs/new" class="${currentPath === '/admin/martyrs/new' ? 'is-active' : ''}">${icoPlus}<span>افزودن شهید جدید</span></a>
         <a href="/admin/users" class="${currentPath.startsWith('/admin/users') ? 'is-active' : ''}">${icoUsers}<span>مدیران سایت</span></a>
         <a href="/admin/account" class="${currentPath.startsWith('/admin/account') ? 'is-active' : ''}">${icoUser}<span>حساب من</span></a>
+        <a href="/admin/settings" class="${currentPath.startsWith('/admin/settings') ? 'is-active' : ''}">${icoSliders}<span>تنظیمات سایت</span></a>
         <a href="/admin/audit" class="${currentPath.startsWith('/admin/audit') ? 'is-active' : ''}">${icoActivity}<span>گزارش فعالیت‌ها</span></a>
         <a href="/" target="_blank" rel="noopener">${icoExternal}<span>مشاهدهٔ سایت</span></a>
       </nav>
@@ -659,7 +641,7 @@ function martyrFormFields({ martyr = {}, errors = [] }) {
     <div class="fgrid">
       <div class="field field--wide">
         <label for="fullName">نام و نام خانوادگی شهید *</label>
-        <input id="fullName" name="fullName" type="text" required maxlength="120" value="${v('fullName')}" placeholder="مثلاً محمدمهدی جلیلی">
+        <input id="fullName" name="fullName" type="text" required maxlength="120" value="${v('fullName')}" placeholder="نام کامل شهید">
       </div>
       <div class="field">
         <label for="fatherName">نام پدر</label>
@@ -940,6 +922,71 @@ function auditPage({ admin, csrfToken, items }) {
   return adminLayout({ title: 'گزارش فعالیت‌ها', admin, body, currentPath: '/admin/audit', csrfToken });
 }
 
+function settingsPage({ admin, csrfToken, settings = {}, errors = [], notice = '' }) {
+  const F = (label, name, opts = {}) => {
+    const val = esc(settings[name] || '');
+    const hint = opts.hint ? `<small class="hint">${opts.hint}</small>` : '';
+    if (opts.textarea) {
+      return `<div class="field${opts.wide ? ' field--wide' : ''}"><label for="s-${name}">${label}</label><textarea id="s-${name}" name="${name}" rows="${opts.rows || 4}" maxlength="${opts.max || 2000}" placeholder="${esc(opts.placeholder || '')}">${val}</textarea>${hint}</div>`;
+    }
+    return `<div class="field${opts.wide ? ' field--wide' : ''}"><label for="s-${name}">${label}</label><input id="s-${name}" name="${name}" type="text" maxlength="${opts.max || 200}" value="${val}" placeholder="${esc(opts.placeholder || '')}">${hint}</div>`;
+  };
+  const body = `
+    ${errors.length ? `<div class="alert alert-danger" role="alert"><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
+    <p class="muted">همهٔ عنوان‌ها و متن‌های سایت از اینجا ویرایش می‌شوند؛ با خالی گذاشتن هر فیلد، آن بخش از سایت نمایش داده نمی‌شود.</p>
+    <form class="form" method="post" action="/admin/settings">
+      <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
+
+      <fieldset class="group">
+        <legend>عنوان و معرفی سایت</legend>
+        <div class="fgrid">
+          ${F('عنوان سایت *', 'siteTitle', { max: 120, wide: true, placeholder: 'مثلاً شهدای شهرستان بهاباد' })}
+          ${F('زیرعنوان کنار عنوان سایت', 'siteTagline', { max: 160, placeholder: 'مثلاً آرشیو شهدای شهرستان بهاباد ـ یزد' })}
+          ${F('توضیحات سایت برای گوگل', 'siteDescription', { max: 320, placeholder: 'یک یا دو جمله دربارهٔ این آرشیو بنویسید' })}
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>صفحهٔ خانه</legend>
+        <div class="fgrid">
+          ${F('تیتر کوچک بالای عنوان اصلی', 'heroKicker', { max: 120 })}
+          ${F('عنوان اصلی صفحهٔ خانه', 'heroTitle', { textarea: true, wide: true, rows: 2, max: 200, hint: 'هر خط یک سطر است؛ سطر آخر با رنگ طلایی نمایش داده می‌شود.' })}
+          ${F('متن زیر عنوان اصلی', 'heroLead', { textarea: true, wide: true, rows: 4, max: 600 })}
+          ${F('نقل‌قول روی بنای یادمان', 'heroQuote', { textarea: true, wide: true, rows: 3, max: 500 })}
+          ${F('نویسندهٔ نقل‌قول', 'heroQuoteAuthor', { max: 120 })}
+          ${F('تیتر کوچک بخش پرونده‌ها', 'featuredKicker', { max: 120 })}
+          ${F('عنوان بخش پرونده‌ها', 'featuredTitle', { max: 120, placeholder: 'پرونده‌های شهدا' })}
+          ${F('عنوان بخش معرفی پایین خانه', 'homeAboutTitle', { max: 160 })}
+          ${F('متن بخش معرفی پایین خانه', 'homeAboutText', { textarea: true, wide: true, rows: 8, max: 20000, hint: 'برای پاراگراف جدید یک خط خالی بگذارید.' })}
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>فهرست شهدا و صفحهٔ درباره</legend>
+        <div class="fgrid">
+          ${F('متن معرفی بالای فهرست شهدا', 'listIntro', { textarea: true, wide: true, rows: 3, max: 600 })}
+          ${F('عنوان صفحهٔ درباره', 'aboutTitle', { max: 160 })}
+          ${F('متن صفحهٔ درباره', 'aboutText', { textarea: true, wide: true, rows: 10, max: 20000, hint: 'برای پاراگراف جدید یک خط خالی بگذارید.' })}
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>پایین صفحه (فوتر)</legend>
+        <div class="fgrid">
+          ${F('متن پایین صفحه', 'footerText', { textarea: true, wide: true, rows: 4, max: 2000 })}
+          ${F('نقل‌قول یادمان در فوتر', 'footerQuote', { textarea: true, wide: true, rows: 2, max: 500 })}
+          ${F('نویسندهٔ نقل‌قول فوتر', 'footerQuoteAuthor', { max: 120 })}
+        </div>
+      </fieldset>
+
+      <div class="form-actions">
+        <button class="btn btn--dark" type="submit">ذخیرهٔ تنظیمات سایت</button>
+      </div>
+    </form>`;
+  return adminLayout({ title: 'تنظیمات سایت', admin, body, currentPath: '/admin/settings', csrfToken, notice });
+}
+
+
 module.exports = {
   publicLayout,
   homePage,
@@ -955,5 +1002,6 @@ module.exports = {
   usersPage,
   accountPage,
   auditPage,
+  settingsPage,
   formatDateTime,
 };

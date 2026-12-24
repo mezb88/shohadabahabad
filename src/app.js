@@ -35,6 +35,7 @@ const NOTICES = {
   userInactive: 'مدیر غیرفعال شد.',
   passwordChanged: 'رمز عبور با موفقیت تغییر کرد.',
   profileUpdated: 'نام نمایشی به‌روزرسانی شد.',
+  settingsSaved: 'تنظیمات و متن‌های سایت ذخیره شد.',
 };
 
 function asyncHandler(fn) {
@@ -207,7 +208,7 @@ function martyrImageUpload(mode) {
         const body = req.body || {};
         if (mode === 'edit') {
           const existing = await store.getMartyrById(req.params.id).catch(() => null);
-          if (!existing) return res.status(404).type('html').send(views.notFoundPage());
+          if (!existing) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
           const merged = { ...existing, ...body, id: existing.id, slug: body.slug || existing.slug, hasImage: existing.hasImage };
           return res.status(400).type('html').send(views.martyrFormPage({
             admin: req.admin, csrfToken: req.csrfToken, martyr: merged, errors: [message], isEdit: true,
@@ -218,7 +219,7 @@ function martyrImageUpload(mode) {
         }));
       }
       if (!csrfValidAfterUpload(req)) {
-        return res.status(403).type('html').send(views.errorPage());
+        return res.status(403).type('html').send(views.errorPage(res.locals.siteSettings || {}));
       }
       return next();
     });
@@ -306,7 +307,7 @@ function createApp() {
     const sent = (req.body && req.body._csrf) || req.headers['x-csrf-token'] || '';
     const expected = req.cookies[CSRF_COOKIE] || '';
     if (!sent || !expected || !safeEqualString(String(sent), String(expected))) {
-      return res.status(403).type('html').send(views.errorPage());
+      return res.status(403).type('html').send(views.errorPage(res.locals.siteSettings || {}));
     }
     return next();
   });
@@ -386,6 +387,16 @@ function createApp() {
     res.type('application/xml').send(xml);
   }));
 
+  // تنظیمات سایت (متن‌های قابل ویرایش) برای همهٔ صفحات عمومی و پنل
+  app.use(async (req, res, next) => {
+    if (req.path.endsWith('/image')) {
+      res.locals.siteSettings = {};
+      return next();
+    }
+    try { res.locals.siteSettings = await store.getSiteSettings(); } catch { res.locals.siteSettings = {}; }
+    return next();
+  });
+
   // ---------- Public pages ----------
   app.get('/', asyncHandler(async (req, res) => {
     const [featuredResult, stats, options] = await Promise.all([
@@ -398,6 +409,7 @@ function createApp() {
       totalRecords: stats.publishedMartyrs,
       operations: options.operations,
       siteUrl: baseUrl(req),
+      settings: res.locals.siteSettings || {},
     }));
   }));
 
@@ -419,6 +431,7 @@ function createApp() {
       page: result.page,
       totalPages: result.totalPages,
       siteUrl: baseUrl(req),
+      settings: res.locals.siteSettings || {},
     }));
   }));
 
@@ -438,14 +451,14 @@ function createApp() {
 
   app.get('/martyrs/:slug', asyncHandler(async (req, res) => {
     const martyr = await store.getMartyrBySlug(req.params.slug, { publishedOnly: true });
-    if (!martyr) return res.status(404).type('html').send(views.notFoundPage());
+    if (!martyr) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
     const relatedResult = await store.listMartyrs({ publishedOnly: true, page: 1, limit: 4 });
     const related = relatedResult.items.filter((m) => m.id !== martyr.id).slice(0, 3);
-    return res.type('html').send(views.martyrDetailPage({ martyr, related, siteUrl: baseUrl(req) }));
+    return res.type('html').send(views.martyrDetailPage({ martyr, related, siteUrl: baseUrl(req), settings: res.locals.siteSettings || {} }));
   }));
 
   app.get('/about', (req, res) => {
-    res.type('html').send(views.aboutPage(baseUrl(req)));
+    res.type('html').send(views.aboutPage(baseUrl(req), res.locals.siteSettings || {}));
   });
 
   // ---------- Public read-only API ----------
@@ -472,6 +485,7 @@ function createApp() {
     return res.type('html').send(views.loginPage({
       csrfToken: req.csrfToken,
       next: validateNext(req.query.next),
+      settings: res.locals.siteSettings || {},
     }));
   }));
 
@@ -484,6 +498,7 @@ function createApp() {
     if (isLoginLocked(key)) {
       return res.status(429).type('html').send(views.loginPage({
         csrfToken: req.csrfToken,
+        settings: res.locals.siteSettings || {},
         next,
         error: 'به دلیل تلاش‌های ناموفق زیاد، ورود موقتاً قفل شده است. ۱۵ دقیقه دیگر دوباره تلاش کنید.',
       }));
@@ -503,6 +518,7 @@ function createApp() {
       });
       return res.status(401).type('html').send(views.loginPage({
         csrfToken: req.csrfToken,
+        settings: res.locals.siteSettings || {},
         next,
         error: 'نام کاربری یا رمز عبور درست نیست.',
       }));
@@ -595,7 +611,7 @@ function createApp() {
 
   app.get('/admin/martyrs/:id/edit', asyncHandler(async (req, res) => {
     const martyr = await store.getMartyrById(req.params.id);
-    if (!martyr) return res.status(404).type('html').send(views.notFoundPage());
+    if (!martyr) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
     return res.type('html').send(views.martyrFormPage({
       admin: req.admin, csrfToken: req.csrfToken, martyr, isEdit: true,
     }));
@@ -603,7 +619,7 @@ function createApp() {
 
   app.post('/admin/martyrs/:id', requireAdmin, martyrImageUpload('edit'), asyncHandler(async (req, res) => {
     const existing = await store.getMartyrById(req.params.id);
-    if (!existing) return res.status(404).type('html').send(views.notFoundPage());
+    if (!existing) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
     const { data, errors } = await parseMartyrForm(req.body, {
       existingId: existing.id,
       uploadedImage: req.uploadedImage || null,
@@ -621,7 +637,7 @@ function createApp() {
 
   app.post('/admin/martyrs/:id/delete', asyncHandler(async (req, res) => {
     const existing = await store.getMartyrById(req.params.id);
-    if (!existing) return res.status(404).type('html').send(views.notFoundPage());
+    if (!existing) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
     await store.deleteMartyr(existing.id);
     await store.addAudit({ userId: req.admin.id, username: req.admin.username, action: 'martyr.delete', details: `شهید ${existing.fullName} (${existing.slug})`, ip: req.ip || '' });
     return res.redirect('/admin/martyrs?notice=deleted');
@@ -661,7 +677,7 @@ function createApp() {
 
   app.post('/admin/users/:id/password', asyncHandler(async (req, res) => {
     const target = await store.findUserById(req.params.id);
-    if (!target) return res.status(404).type('html').send(views.notFoundPage());
+    if (!target) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
     const errors = [];
     const password = String(req.body.password || '');
     const confirmPassword = String(req.body.confirmPassword || '');
@@ -683,7 +699,7 @@ function createApp() {
 
   app.post('/admin/users/:id/toggle-active', asyncHandler(async (req, res) => {
     const target = await store.findUserById(req.params.id);
-    if (!target) return res.status(404).type('html').send(views.notFoundPage());
+    if (!target) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
     if (target.id === req.admin.id) {
       const users = await store.listUsers();
       return res.status(400).type('html').send(views.usersPage({ admin: req.admin, csrfToken: req.csrfToken, users, errors: ['نمی‌توانید حساب خودتان را غیرفعال کنید.'] }));
@@ -702,7 +718,7 @@ function createApp() {
 
   app.post('/admin/users/:id/delete', asyncHandler(async (req, res) => {
     const target = await store.findUserById(req.params.id);
-    if (!target) return res.status(404).type('html').send(views.notFoundPage());
+    if (!target) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
     if (target.id === req.admin.id) {
       const users = await store.listUsers();
       return res.status(400).type('html').send(views.usersPage({ admin: req.admin, csrfToken: req.csrfToken, users, errors: ['نمی‌توانید خودتان را حذف کنید.'] }));
@@ -717,6 +733,35 @@ function createApp() {
   }));
 
   // ---------- Admin: Account ----------
+  app.get('/admin/settings', asyncHandler(async (req, res) => {
+    const settings = await store.getSiteSettings();
+    return res.type('html').send(views.settingsPage({
+      admin: req.admin, csrfToken: req.csrfToken, settings, notice: noticeFromQuery(req),
+    }));
+  }));
+
+  app.post('/admin/settings', asyncHandler(async (req, res) => {
+    const limits = {
+      siteTitle: 120, siteTagline: 160, siteDescription: 320,
+      heroKicker: 120, heroTitle: 200, heroLead: 600,
+      heroQuote: 500, heroQuoteAuthor: 120,
+      featuredKicker: 120, featuredTitle: 120,
+      homeAboutTitle: 160, homeAboutText: 20000,
+      listIntro: 600, aboutTitle: 160, aboutText: 20000,
+      footerText: 2000, footerQuote: 500, footerQuoteAuthor: 120,
+    };
+    const values = {};
+    for (const [key, max] of Object.entries(limits)) {
+      values[key] = String(req.body[key] ?? '').trim().slice(0, max);
+    }
+    await store.updateSiteSettings(values);
+    await store.addAudit({
+      userId: req.admin.id, username: req.admin.username,
+      action: 'site.settings.update', details: 'متن‌ها و عنوان سایت از پنل ویرایش شد', ip: req.ip || '',
+    });
+    return res.redirect('/admin/settings?notice=settingsSaved');
+  }));
+
   app.get('/admin/account', (req, res) => {
     res.type('html').send(views.accountPage({ admin: req.admin, csrfToken: req.csrfToken, notice: noticeFromQuery(req) }));
   });
@@ -776,7 +821,7 @@ function createApp() {
   // ---------- 404 & errors ----------
   app.use((req, res) => {
     if (req.path.startsWith('/api/')) return res.status(404).json({ error: escapeHtml('یافت نشد') });
-    return res.status(404).type('html').send(views.notFoundPage());
+    return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
   });
 
   // eslint-disable-next-line no-unused-vars
@@ -784,7 +829,7 @@ function createApp() {
     console.error('[app] error:', err && err.stack ? err.stack : err);
     if (res.headersSent) return;
     if (req.path.startsWith('/api/')) return res.status(500).json({ error: 'خطای داخلی سرور' });
-    return res.status(500).type('html').send(views.errorPage());
+    return res.status(500).type('html').send(views.errorPage(res.locals.siteSettings || {}));
   });
 
   return app;

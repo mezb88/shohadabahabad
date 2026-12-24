@@ -2,7 +2,6 @@ const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
 const config = require('./config');
-const seedMartyrs = require('./seed');
 const { hashPassword, generatePassword, normalizeText } = require('./security');
 
 const MARTYR_TEXT_FIELDS = [
@@ -18,6 +17,32 @@ function cleanDatabaseUrl(raw) {
   } catch {
     return raw;
   }
+}
+
+const SITE_SETTING_FIELDS = [
+  ['siteTitle', 'site_title'], ['siteTagline', 'site_tagline'], ['siteDescription', 'site_description'],
+  ['heroKicker', 'hero_kicker'], ['heroTitle', 'hero_title'], ['heroLead', 'hero_lead'],
+  ['heroQuote', 'hero_quote'], ['heroQuoteAuthor', 'hero_quote_author'],
+  ['featuredKicker', 'featured_kicker'], ['featuredTitle', 'featured_title'],
+  ['homeAboutTitle', 'home_about_title'], ['homeAboutText', 'home_about_text'],
+  ['listIntro', 'list_intro'], ['aboutTitle', 'about_title'], ['aboutText', 'about_text'],
+  ['footerText', 'footer_text'], ['footerQuote', 'footer_quote'], ['footerQuoteAuthor', 'footer_quote_author'],
+];
+
+function emptySiteSettings() {
+  const out = {};
+  for (const [camel] of SITE_SETTING_FIELDS) out[camel] = '';
+  return out;
+}
+
+function siteSettingsFromRows(rows) {
+  const out = emptySiteSettings();
+  const bySnake = Object.fromEntries(SITE_SETTING_FIELDS.map(([camel, snake]) => [snake, camel]));
+  for (const row of rows || []) {
+    const camel = bySnake[row.key];
+    if (camel) out[camel] = row.value || '';
+  }
+  return out;
 }
 
 const MARTYR_SELECT = [
@@ -182,20 +207,7 @@ class Store {
       );
     `);
 
-    const seeded = await this.pool.query("SELECT value FROM settings WHERE key = 'seeded_v1'");
-    if (seeded.rows.length === 0) {
-      const count = await this.pool.query('SELECT COUNT(*)::int AS total FROM martyrs');
-      if (Number(count.rows[0].total) === 0) {
-        for (const martyr of seedMartyrs) {
-          await this.insertMartyrPostgres(martyr);
-        }
-        console.log(`[db] داده اولیه نمونه (${seedMartyrs.length} شهید) در دیتابیس ثبت شد.`);
-      }
-      await this.pool.query(
-        "INSERT INTO settings (key, value) VALUES ('seeded_v1', $1) ON CONFLICT (key) DO NOTHING",
-        [new Date().toISOString()]
-      );
-    }
+    // بدون دادهٔ نمونه: شروع کاملاً خالی؛ محتوا از پنل مدیریت ثبت می‌شود
   }
 
   initJson() {
@@ -207,33 +219,14 @@ class Store {
         martyrs: Array.isArray(parsed.martyrs) ? parsed.martyrs : [],
         users: Array.isArray(parsed.users) ? parsed.users : [],
         audit: Array.isArray(parsed.audit) ? parsed.audit : [],
+        settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {},
       };
     } else {
-      const now = new Date().toISOString();
       this.data = {
-        martyrs: seedMartyrs.map((m, index) => ({
-          id: index + 1,
-          slug: m.slug,
-          fullName: m.fullName,
-          fatherName: m.fatherName || '',
-          birthDate: m.birthDate || '',
-          birthPlace: m.birthPlace || '',
-          martyrdomDate: m.martyrdomDate || '',
-          martyrdomPlace: m.martyrdomPlace || '',
-          operation: m.operation || '',
-          role: m.role || '',
-          biography: m.biography || '',
-          testament: m.testament || '',
-          imageUrl: m.imageUrl || '',
-          imageDataBase64: '',
-          imageMime: '',
-          isPublished: Boolean(m.isPublished),
-          sortOrder: Number(m.sortOrder || 0),
-          createdAt: now,
-          updatedAt: now,
-        })),
+        martyrs: [],
         users: [],
         audit: [],
+        settings: {},
       };
       this.persistJson();
       console.log(`[store] فایل داده محلی ساخته شد: ${this.dataFile}`);
@@ -282,6 +275,40 @@ class Store {
     }
     console.log('بعد از اولین ورود از بخش «حساب من» رمز را عوض کنید.');
     console.log('====================================================\n');
+  }
+
+  // ---------- تنظیمات سایت (متن‌های قابل ویرایش از پنل) ----------
+
+  async getSiteSettings() {
+    if (this.mode === 'postgres') {
+      const { rows } = await this.pool.query('SELECT key, value FROM settings');
+      return siteSettingsFromRows(rows);
+    }
+    const out = emptySiteSettings();
+    for (const [camel, snake] of SITE_SETTING_FIELDS) {
+      out[camel] = (this.data.settings && this.data.settings[snake]) || '';
+    }
+    return out;
+  }
+
+  async updateSiteSettings(values = {}) {
+    if (this.mode === 'postgres') {
+      for (const [camel, snake] of SITE_SETTING_FIELDS) {
+        if (!(camel in values)) continue;
+        await this.pool.query(
+          `INSERT INTO settings (key, value) VALUES ($1, $2)
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+          [snake, String(values[camel] ?? '')]
+        );
+      }
+      return this.getSiteSettings();
+    }
+    if (!this.data.settings || typeof this.data.settings !== 'object') this.data.settings = {};
+    for (const [camel, snake] of SITE_SETTING_FIELDS) {
+      if (camel in values) this.data.settings[snake] = String(values[camel] ?? '');
+    }
+    this.persistJson();
+    return this.getSiteSettings();
   }
 
   // ---------- Martyrs ----------

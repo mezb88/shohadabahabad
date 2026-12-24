@@ -1532,3 +1532,24 @@ body.is-navigating main#main { opacity: .4; transform: translateY(6px); }
   .page-enter { animation: none; }
   main#main, .nav-progress { transition: none; }
 }
+
+/* ---------- فیکس خوانایی دارک‌مود: متن‌های روشن روی سطوح تیره ---------- */
+html[data-theme="dark"] .hero,
+html[data-theme="dark"] .page-hero,
+html[data-theme="dark"] .mhero,
+html[data-theme="dark"] .manifesto,
+html[data-theme="dark"] .brand,
+html[data-theme="dark"] .side-brand,
+html[data-theme="dark"] .side-user strong,
+html[data-theme="dark"] .btn--dark,
+html[data-theme="dark"] .btn--ghostlight,
+html[data-theme="dark"] .btn--line,
+html[data-theme="dark"] .pager a,
+html[data-theme="dark"] .op-row { color: #fbf8f0; }
+
+/* آمار هیرو (دو ستون) و بخش معرفی تک‌ستونه */
+.hero-stats { grid-template-columns: repeat(2, 1fr); max-width: 460px; }
+.manifesto-grid--single { grid-template-columns: 1fr; max-width: 880px; }
+@media (max-width: 520px) {
+  .hero-stats { grid-template-columns: 1fr; }
+}
