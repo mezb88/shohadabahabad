@@ -1297,3 +1297,78 @@ textarea { resize: vertical; line-height: 2; }
   .btn, .mcard, .avatar, .main-nav.is-open { transition: none; animation: none; }
   .mcard:hover, .btn:hover, .monument-cap:hover { transform: none; }
 }
+
+/* ---------- آپلود تصویر در پنل ---------- */
+input[type="file"] { padding: 10px 12px; background: var(--paper); cursor: pointer; }
+input[type="file"]::file-selector-button {
+  font: inherit;
+  font-weight: 800;
+  font-size: .88rem;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+  color: #241a05;
+  padding: 8px 18px;
+  margin-inline-end: 12px;
+  cursor: pointer;
+}
+.form-thumb {
+  width: 96px;
+  height: 124px;
+  object-fit: cover;
+  border-radius: 999px 999px 16px 16px;
+  border: 2px solid var(--gold);
+  box-shadow: var(--shadow-soft);
+  display: block;
+  margin-top: 12px;
+  background: var(--sand);
+}
+.form-thumb[hidden] { display: none; }
+.current-image { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.current-image .form-thumb { margin-top: 0; }
+.check--inline { margin-bottom: 0; }
+
+/* ---------- ریسپانسیو واقعی پنل در موبایل/اندروید ---------- */
+html, body { overflow-x: clip; }
+.side-nav { scrollbar-width: none; }
+.side-nav::-webkit-scrollbar { display: none; }
+
+@media (max-width: 760px) {
+  .amain { padding: 22px 14px 36px; }
+  .admin-title { font-size: 1.45rem; }
+  .panel { padding: 18px; }
+  .group { padding: 18px; }
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar-search { flex: 1 1 auto; }
+  .toolbar-search .btn { flex: 0 0 auto; }
+  .quick .btn { flex: 1 1 42%; }
+  input, select, textarea { font-size: 16px; }
+  .inline-form { min-width: 0; }
+
+  /* جدول‌ها در موبایل: هر ردیف یک کارت با برچسب فارسی */
+  .tbl { min-width: 0; }
+  .tbl thead {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
+  .tbl tbody tr { padding: 6px 14px 14px; border-bottom: 2px solid var(--line); }
+  .tbl td { padding: 10px 2px; border-bottom: 1px dashed var(--line-soft); }
+  .tbl td:last-child { border-bottom: none; }
+  .tbl td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    font-weight: 800;
+    font-size: .85rem;
+    color: var(--gold-dark);
+  }
+  .tbl td[data-label="عملیات"]::before { margin-bottom: 9px; }
+  .tbl td.empty-cell { text-align: center; }
+  .tbl td.empty-cell::before { content: none; }
+}

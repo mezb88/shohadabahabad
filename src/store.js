@@ -20,6 +20,13 @@ function cleanDatabaseUrl(raw) {
   }
 }
 
+const MARTYR_SELECT = [
+  'id', 'slug', 'full_name', 'father_name', 'birth_date', 'birth_place', 'martyrdom_date',
+  'martyrdom_place', 'operation', 'role', 'biography', 'testament', 'image_url',
+  '(image_data IS NOT NULL) AS has_image', 'image_mime', 'is_published', 'sort_order',
+  'created_at', 'updated_at',
+].join(', ');
+
 function rowToMartyr(row) {
   if (!row) return null;
   return {
@@ -36,11 +43,19 @@ function rowToMartyr(row) {
     biography: row.biography || '',
     testament: row.testament || '',
     imageUrl: row.image_url || '',
+    hasImage: row.has_image !== undefined && row.has_image !== null ? Boolean(row.has_image) : Boolean(row.image_data),
+    imageMime: row.image_mime || '',
     isPublished: Boolean(row.is_published),
     sortOrder: Number(row.sort_order || 0),
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : '',
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : '',
   };
+}
+
+function jsonRowToMartyr(m) {
+  if (!m) return null;
+  const { imageDataBase64, ...rest } = m;
+  return { ...rest, hasImage: Boolean(imageDataBase64), imageMime: m.imageMime || '' };
 }
 
 function rowToUser(row, { withSecrets = false } = {}) {
@@ -132,6 +147,8 @@ class Store {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+      ALTER TABLE martyrs ADD COLUMN IF NOT EXISTS image_data BYTEA;
+      ALTER TABLE martyrs ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT '';
       CREATE INDEX IF NOT EXISTS idx_martyrs_published_sort ON martyrs (is_published, sort_order, id);
       CREATE INDEX IF NOT EXISTS idx_martyrs_operation ON martyrs (operation);
 
@@ -208,6 +225,8 @@ class Store {
           biography: m.biography || '',
           testament: m.testament || '',
           imageUrl: m.imageUrl || '',
+          imageDataBase64: '',
+          imageMime: '',
           isPublished: Boolean(m.isPublished),
           sortOrder: Number(m.sortOrder || 0),
           createdAt: now,
@@ -271,14 +290,15 @@ class Store {
     const { rows } = await this.pool.query(
       `INSERT INTO martyrs
         (slug, full_name, father_name, birth_date, birth_place, martyrdom_date, martyrdom_place,
-         operation, role, biography, testament, image_url, is_published, sort_order)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+         operation, role, biography, testament, image_url, is_published, sort_order, image_data, image_mime)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
        RETURNING *`,
       [
         m.slug, m.fullName, m.fatherName || '', m.birthDate || '', m.birthPlace || '',
         m.martyrdomDate || '', m.martyrdomPlace || '', m.operation || '', m.role || '',
         m.biography || '', m.testament || '', m.imageUrl || '',
         Boolean(m.isPublished), Number(m.sortOrder || 0),
+        m.imageData || null, m.imageMime || '',
       ]
     );
     return rowToMartyr(rows[0]);
@@ -309,7 +329,7 @@ class Store {
       const total = Number(countRes.rows[0].total || 0);
       const listParams = [...params, safeLimit, offset];
       const { rows } = await this.pool.query(
-        `SELECT * FROM martyrs ${where} ORDER BY sort_order ASC, martyrdom_date DESC NULLS LAST, id ASC LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
+        `SELECT ${MARTYR_SELECT} FROM martyrs ${where} ORDER BY sort_order ASC, martyrdom_date DESC NULLS LAST, id ASC LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
         listParams
       );
       return { items: rows.map(rowToMartyr), total, page: safePage, limit: safeLimit, totalPages: Math.max(1, Math.ceil(total / safeLimit)) };
@@ -328,7 +348,7 @@ class Store {
     items.sort((a, b) => (a.sortOrder - b.sortOrder) || String(b.martyrdomDate).localeCompare(String(a.martyrdomDate)) || (a.id - b.id));
     const total = items.length;
     return {
-      items: items.slice(offset, offset + safeLimit).map((m) => ({ ...m })),
+      items: items.slice(offset, offset + safeLimit).map(jsonRowToMartyr),
       total,
       page: safePage,
       limit: safeLimit,
@@ -338,33 +358,33 @@ class Store {
 
   async getAllMartyrs() {
     if (this.mode === 'postgres') {
-      const { rows } = await this.pool.query('SELECT * FROM martyrs ORDER BY sort_order ASC, id ASC');
+      const { rows } = await this.pool.query(`SELECT ${MARTYR_SELECT} FROM martyrs ORDER BY sort_order ASC, id ASC`);
       return rows.map(rowToMartyr);
     }
-    return [...this.data.martyrs].sort((a, b) => a.id - b.id).map((m) => ({ ...m }));
+    return [...this.data.martyrs].sort((a, b) => a.id - b.id).map(jsonRowToMartyr);
   }
 
   async getMartyrBySlug(slug, { publishedOnly = false } = {}) {
     if (this.mode === 'postgres') {
       const { rows } = await this.pool.query(
-        'SELECT * FROM martyrs WHERE slug = $1 AND ($2 = FALSE OR is_published = TRUE)',
+        `SELECT ${MARTYR_SELECT} FROM martyrs WHERE slug = $1 AND ($2 = FALSE OR is_published = TRUE)`,
         [slug, publishedOnly]
       );
       return rowToMartyr(rows[0]) ? rowToMartyr(rows[0]) : null;
     }
     const found = this.data.martyrs.find((m) => m.slug === slug && (!publishedOnly || m.isPublished));
-    return found ? { ...found } : null;
+    return found ? jsonRowToMartyr(found) : null;
   }
 
   async getMartyrById(id) {
     const safeId = Number(id);
     if (!Number.isInteger(safeId)) return null;
     if (this.mode === 'postgres') {
-      const { rows } = await this.pool.query('SELECT * FROM martyrs WHERE id = $1', [safeId]);
+      const { rows } = await this.pool.query(`SELECT ${MARTYR_SELECT} FROM martyrs WHERE id = $1`, [safeId]);
       return rows[0] ? rowToMartyr(rows[0]) : null;
     }
     const found = this.data.martyrs.find((m) => m.id === safeId);
-    return found ? { ...found } : null;
+    return found ? jsonRowToMartyr(found) : null;
   }
 
   async createMartyr(data) {
@@ -385,6 +405,8 @@ class Store {
       biography: data.biography || '',
       testament: data.testament || '',
       imageUrl: data.imageUrl || '',
+      imageDataBase64: data.imageData ? Buffer.from(data.imageData).toString('base64') : '',
+      imageMime: data.imageMime || '',
       isPublished: Boolean(data.isPublished),
       sortOrder: Number(data.sortOrder || 0),
       createdAt: now,
@@ -392,32 +414,43 @@ class Store {
     };
     this.data.martyrs.push(martyr);
     this.persistJson();
-    return { ...martyr };
+    return jsonRowToMartyr(martyr);
   }
 
   async updateMartyr(id, data) {
     const safeId = Number(id);
     if (this.mode === 'postgres') {
+      const imageAction = ['set', 'clear'].includes(data.imageAction) ? data.imageAction : 'keep';
       const { rows } = await this.pool.query(
         `UPDATE martyrs SET
           slug=$1, full_name=$2, father_name=$3, birth_date=$4, birth_place=$5,
           martyrdom_date=$6, martyrdom_place=$7, operation=$8, role=$9,
           biography=$10, testament=$11, image_url=$12, is_published=$13,
-          sort_order=$14, updated_at=NOW()
+          sort_order=$14, updated_at=NOW(),
+          image_data = CASE WHEN $16 = 'set' THEN $17 WHEN $16 = 'clear' THEN NULL ELSE image_data END,
+          image_mime = CASE WHEN $16 = 'set' THEN $18 WHEN $16 = 'clear' THEN '' ELSE image_mime END
          WHERE id=$15 RETURNING *`,
         [
           data.slug, data.fullName, data.fatherName || '', data.birthDate || '', data.birthPlace || '',
           data.martyrdomDate || '', data.martyrdomPlace || '', data.operation || '', data.role || '',
           data.biography || '', data.testament || '', data.imageUrl || '',
           Boolean(data.isPublished), Number(data.sortOrder || 0), safeId,
+          imageAction, data.imageData || null, data.imageMime || '',
         ]
       );
       return rows[0] ? rowToMartyr(rows[0]) : null;
     }
     const idx = this.data.martyrs.findIndex((m) => m.id === safeId);
     if (idx < 0) return null;
+    const current = this.data.martyrs[idx];
+    const imageDataBase64 = data.imageAction === 'set'
+      ? Buffer.from(data.imageData).toString('base64')
+      : data.imageAction === 'clear' ? '' : current.imageDataBase64 || '';
+    const imageMime = data.imageAction === 'set'
+      ? data.imageMime || ''
+      : data.imageAction === 'clear' ? '' : current.imageMime || '';
     this.data.martyrs[idx] = {
-      ...this.data.martyrs[idx],
+      ...current,
       slug: data.slug,
       fullName: data.fullName,
       fatherName: data.fatherName || '',
@@ -430,12 +463,14 @@ class Store {
       biography: data.biography || '',
       testament: data.testament || '',
       imageUrl: data.imageUrl || '',
+      imageDataBase64,
+      imageMime,
       isPublished: Boolean(data.isPublished),
       sortOrder: Number(data.sortOrder || 0),
       updatedAt: new Date().toISOString(),
     };
     this.persistJson();
-    return { ...this.data.martyrs[idx] };
+    return jsonRowToMartyr(this.data.martyrs[idx]);
   }
 
   async deleteMartyr(id) {
@@ -449,6 +484,33 @@ class Store {
     this.data.martyrs.splice(idx, 1);
     this.persistJson();
     return true;
+  }
+
+  async getMartyrImage(slug) {
+    if (this.mode === 'postgres') {
+      const { rows } = await this.pool.query(
+        'SELECT slug, is_published, image_mime, image_data, updated_at FROM martyrs WHERE slug = $1',
+        [slug]
+      );
+      const row = rows[0];
+      if (!row || !row.image_data) return null;
+      return {
+        slug: row.slug,
+        isPublished: Boolean(row.is_published),
+        mime: row.image_mime || 'image/jpeg',
+        buffer: Buffer.isBuffer(row.image_data) ? row.image_data : Buffer.from(row.image_data),
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : '',
+      };
+    }
+    const found = this.data.martyrs.find((m) => m.slug === slug);
+    if (!found || !found.imageDataBase64) return null;
+    return {
+      slug: found.slug,
+      isPublished: Boolean(found.isPublished),
+      mime: found.imageMime || 'image/jpeg',
+      buffer: Buffer.from(found.imageDataBase64, 'base64'),
+      updatedAt: found.updatedAt || '',
+    };
   }
 
   async getFilterOptions({ publishedOnly = true } = {}) {

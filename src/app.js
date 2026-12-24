@@ -1,5 +1,7 @@
 const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
+const multer = require('multer');
 const config = require('./config');
 const store = require('./store');
 const views = require('./views');
@@ -95,7 +97,7 @@ function field(body, name, maxLength) {
   return value.slice(0, maxLength);
 }
 
-async function parseMartyrForm(body, { existingId = null } = {}) {
+async function parseMartyrForm(body, { existingId = null, uploadedImage = null, removeImage = false } = {}) {
   const errors = [];
   const fullName = field(body, 'fullName', 120);
   if (fullName.length < 2) errors.push('نام و نام خانوادگی شهید را کامل بنویسید.');
@@ -147,11 +149,82 @@ async function parseMartyrForm(body, { existingId = null } = {}) {
     biography: String(body.biography ?? '').trim().slice(0, 20000),
     testament: String(body.testament ?? '').trim().slice(0, 20000),
     imageUrl,
+    imageData: uploadedImage ? uploadedImage.buffer : null,
+    imageMime: uploadedImage ? uploadedImage.mime : '',
+    imageAction: uploadedImage ? 'set' : (removeImage ? 'clear' : 'keep'),
     isPublished: body.isPublished === 'on' || body.isPublished === 'true' || body.isPublished === '1',
     sortOrder,
   };
   return { data, errors };
 }
+
+const MARTYR_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+const MARTYR_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+function detectImageMime(buffer) {
+  if (!buffer || buffer.length < 12) return null;
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return 'image/png';
+  if (buffer.toString('ascii', 0, 4) === 'GIF8') return 'image/gif';
+  if (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+const martyrUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MARTYR_IMAGE_MAX_BYTES, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (MARTYR_IMAGE_MIMES.includes(file.mimetype)) return cb(null, true);
+    const err = new Error('invalid_image_type');
+    err.code = 'INVALID_IMAGE_TYPE';
+    return cb(err);
+  },
+});
+
+function csrfValidAfterUpload(req) {
+  const sent = (req.body && req.body._csrf) || '';
+  const expected = req.cookies[CSRF_COOKIE] || '';
+  return Boolean(sent && expected && safeEqualString(String(sent), String(expected)));
+}
+
+function martyrImageUpload(mode) {
+  return (req, res, next) => {
+    martyrUpload.single('image')(req, res, async (uploadErr) => {
+      let message = '';
+      if (uploadErr) {
+        message = uploadErr.code === 'LIMIT_FILE_SIZE'
+          ? 'حجم تصویر بیش از حد مجاز (۲ مگابایت) است؛ تصویر کوچک‌تری انتخاب کنید.'
+          : 'فایل انتخاب‌شده تصویر معتبر نیست؛ فقط JPG، PNG، WebP یا GIF آپلود کنید.';
+      } else if (req.file && req.file.size > 0) {
+        const mime = detectImageMime(req.file.buffer);
+        if (!mime) {
+          message = 'فایل انتخاب‌شده تصویر معتبر نیست؛ فقط JPG، PNG، WebP یا GIF آپلود کنید.';
+        } else {
+          req.uploadedImage = { buffer: req.file.buffer, mime };
+        }
+      }
+      if (message) {
+        const body = req.body || {};
+        if (mode === 'edit') {
+          const existing = await store.getMartyrById(req.params.id).catch(() => null);
+          if (!existing) return res.status(404).type('html').send(views.notFoundPage());
+          const merged = { ...existing, ...body, id: existing.id, slug: body.slug || existing.slug, hasImage: existing.hasImage };
+          return res.status(400).type('html').send(views.martyrFormPage({
+            admin: req.admin, csrfToken: req.csrfToken, martyr: merged, errors: [message], isEdit: true,
+          }));
+        }
+        return res.status(400).type('html').send(views.martyrFormPage({
+          admin: req.admin, csrfToken: req.csrfToken, martyr: { ...body }, errors: [message], isEdit: false,
+        }));
+      }
+      if (!csrfValidAfterUpload(req)) {
+        return res.status(403).type('html').send(views.errorPage());
+      }
+      return next();
+    });
+  };
+}
+
 
 function createApp() {
   const app = express();
@@ -165,6 +238,23 @@ function createApp() {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    // اسکیمای سئو (JSON-LD) به‌صورت هش‌شده مجاز می‌شود؛ بدون 'unsafe-inline'
+    const originalSend = res.send.bind(res);
+    res.send = function sendWithSeoHash(body) {
+      try {
+        if (typeof body === 'string' && body.includes('application/ld+json')) {
+          const hashes = [...body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+            .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+          if (hashes.length) {
+            const current = res.getHeader('Content-Security-Policy');
+            if (typeof current === 'string') {
+              res.setHeader('Content-Security-Policy', current.replace("script-src 'self'", `script-src 'self' ${hashes.join(' ')}`));
+            }
+          }
+        }
+      } catch { /* هش سئو نباید درخواست را خراب کند */ }
+      return originalSend(body);
+    };
     res.setHeader(
       'Content-Security-Policy',
       [
@@ -209,6 +299,10 @@ function createApp() {
 
   app.use((req, res, next) => {
     if (req.method !== 'POST') return next();
+    const contentType = String(req.headers['content-type'] || '').toLowerCase();
+    const isMartyrImageUpload = contentType.includes('multipart/form-data')
+      && /^\/admin\/martyrs(?:\/[^/]+)?$/.test(req.path);
+    if (isMartyrImageUpload) return next();
     const sent = (req.body && req.body._csrf) || req.headers['x-csrf-token'] || '';
     const expected = req.cookies[CSRF_COOKIE] || '';
     if (!sent || !expected || !safeEqualString(String(sent), String(expected))) {
@@ -254,6 +348,7 @@ function createApp() {
       'User-agent: *',
       'Allow: /',
       'Disallow: /admin',
+      'Disallow: /api/',
       '',
       `Sitemap: ${baseUrl(req)}/sitemap.xml`,
       '',
@@ -265,15 +360,23 @@ function createApp() {
     const base = baseUrl(req);
     const today = new Date().toISOString().slice(0, 10);
     const urls = [
-      { loc: `${base}/`, lastmod: today },
-      { loc: `${base}/martyrs`, lastmod: today },
-      { loc: `${base}/about`, lastmod: today },
-      ...martyrs.map((m) => ({
-        loc: `${base}/martyrs/${encodeURIComponent(m.slug)}`,
-        lastmod: (m.updatedAt && /^\d{4}-\d{2}-\d{2}/.test(m.updatedAt)) ? m.updatedAt.slice(0, 10) : today,
-      })),
+      { loc: `${base}/`, lastmod: today, priority: '1.0', changefreq: 'weekly' },
+      { loc: `${base}/martyrs`, lastmod: today, priority: '0.9', changefreq: 'weekly' },
+      { loc: `${base}/about`, lastmod: today, priority: '0.5', changefreq: 'yearly' },
+      ...martyrs.map((m) => {
+        const imageLoc = m.hasImage
+          ? `${base}/martyrs/${encodeURIComponent(m.slug)}/image`
+          : (m.imageUrl || '');
+        return {
+          loc: `${base}/martyrs/${encodeURIComponent(m.slug)}`,
+          lastmod: (m.updatedAt && /^\d{4}-\d{2}-\d{2}/.test(m.updatedAt)) ? m.updatedAt.slice(0, 10) : today,
+          priority: '0.8',
+          changefreq: 'monthly',
+          image: imageLoc ? { loc: imageLoc, caption: `تصویر شهید ${m.fullName}` } : null,
+        };
+      }),
     ];
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${escXml(u.loc)}</loc><lastmod>${escXml(u.lastmod)}</lastmod></url>`).join('\n')}\n</urlset>\n`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.map((u) => `  <url><loc>${escXml(u.loc)}</loc><lastmod>${escXml(u.lastmod)}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority>${u.image ? `\n    <image:image><image:loc>${escXml(u.image.loc)}</image:loc><image:caption>${escXml(u.image.caption)}</image:caption></image:image>` : ''}</url>`).join('\n')}\n</urlset>\n`;
     res.type('application/xml').send(xml);
   }));
 
@@ -288,6 +391,7 @@ function createApp() {
       featured: featuredResult.items,
       totalRecords: stats.publishedMartyrs,
       operations: options.operations,
+      siteUrl: baseUrl(req),
     }));
   }));
 
@@ -308,7 +412,22 @@ function createApp() {
       roles: options.roles,
       page: result.page,
       totalPages: result.totalPages,
+      siteUrl: baseUrl(req),
     }));
+  }));
+
+  app.get('/martyrs/:slug/image', asyncHandler(async (req, res) => {
+    const image = await store.getMartyrImage(req.params.slug);
+    if (!image) return res.status(404).type('text').send('تصویری یافت نشد');
+    if (!image.isPublished) {
+      const admin = await getCurrentAdmin(req);
+      if (!admin) return res.status(404).type('text').send('تصویری یافت نشد');
+    }
+    res.set('Content-Type', image.mime);
+    res.set('Content-Length', String(image.buffer.length));
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    return res.send(image.buffer);
   }));
 
   app.get('/martyrs/:slug', asyncHandler(async (req, res) => {
@@ -316,11 +435,11 @@ function createApp() {
     if (!martyr) return res.status(404).type('html').send(views.notFoundPage());
     const relatedResult = await store.listMartyrs({ publishedOnly: true, page: 1, limit: 4 });
     const related = relatedResult.items.filter((m) => m.id !== martyr.id).slice(0, 3);
-    return res.type('html').send(views.martyrDetailPage({ martyr, related }));
+    return res.type('html').send(views.martyrDetailPage({ martyr, related, siteUrl: baseUrl(req) }));
   }));
 
   app.get('/about', (req, res) => {
-    res.type('html').send(views.aboutPage());
+    res.type('html').send(views.aboutPage(baseUrl(req)));
   });
 
   // ---------- Public read-only API ----------
@@ -456,15 +575,15 @@ function createApp() {
     }));
   });
 
-  app.post('/admin/martyrs', asyncHandler(async (req, res) => {
-    const { data, errors } = await parseMartyrForm(req.body);
+  app.post('/admin/martyrs', requireAdmin, martyrImageUpload('create'), asyncHandler(async (req, res) => {
+    const { data, errors } = await parseMartyrForm(req.body, { uploadedImage: req.uploadedImage || null });
     if (errors.length) {
       return res.status(400).type('html').send(views.martyrFormPage({
         admin: req.admin, csrfToken: req.csrfToken, martyr: data, errors, isEdit: false,
       }));
     }
     const created = await store.createMartyr(data);
-    await store.addAudit({ userId: req.admin.id, username: req.admin.username, action: 'martyr.create', details: `شهید ${created.fullName} (${created.slug})`, ip: req.ip || '' });
+    await store.addAudit({ userId: req.admin.id, username: req.admin.username, action: 'martyr.create', details: `شهید ${created.fullName} (${created.slug})${req.uploadedImage ? ' + تصویر آپلودشده' : ''}`, ip: req.ip || '' });
     return res.redirect('/admin/martyrs?notice=created');
   }));
 
@@ -476,10 +595,14 @@ function createApp() {
     }));
   }));
 
-  app.post('/admin/martyrs/:id', asyncHandler(async (req, res) => {
+  app.post('/admin/martyrs/:id', requireAdmin, martyrImageUpload('edit'), asyncHandler(async (req, res) => {
     const existing = await store.getMartyrById(req.params.id);
     if (!existing) return res.status(404).type('html').send(views.notFoundPage());
-    const { data, errors } = await parseMartyrForm(req.body, { existingId: existing.id });
+    const { data, errors } = await parseMartyrForm(req.body, {
+      existingId: existing.id,
+      uploadedImage: req.uploadedImage || null,
+      removeImage: req.body.removeImage === 'on' || req.body.removeImage === '1',
+    });
     if (errors.length) {
       return res.status(400).type('html').send(views.martyrFormPage({
         admin: req.admin, csrfToken: req.csrfToken, martyr: { ...data, id: existing.id }, errors, isEdit: true,

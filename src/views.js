@@ -59,15 +59,21 @@ const tulipSvg = `<svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"
 </svg>`;
 
 function martyrAvatar(martyr, className = '') {
+  const isHero = String(className).includes('hero');
+  const sizeAttrs = isHero ? ' width="208" height="272"' : ' width="126" height="162"';
+  const loadAttrs = isHero ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"';
+  if (martyr.hasImage && martyr.slug) {
+    return `<img class="avatar avatar--photo ${esc(className)}" src="/martyrs/${esc(encodeURIComponent(martyr.slug))}/image" alt="تصویر شهید ${esc(martyr.fullName)}"${sizeAttrs}${loadAttrs} referrerpolicy="no-referrer">`;
+  }
   if (martyr.imageUrl && /^https?:\/\//i.test(martyr.imageUrl)) {
-    return `<img class="avatar avatar--photo ${esc(className)}" src="${esc(martyr.imageUrl)}" alt="تصویر شهید ${esc(martyr.fullName)}" loading="lazy" referrerpolicy="no-referrer">`;
+    return `<img class="avatar avatar--photo ${esc(className)}" src="${esc(martyr.imageUrl)}" alt="تصویر شهید ${esc(martyr.fullName)}"${sizeAttrs}${loadAttrs} referrerpolicy="no-referrer">`;
   }
   return `<div class="avatar ${esc(className)}" aria-hidden="true"><span>${esc(initials(martyr.fullName))}</span><small>شهید</small></div>`;
 }
 
-const ASSET_V = '5';
+const ASSET_V = '6';
 
-function publicLayout({ title, description, body, currentPath = '/', ogImage = '' }) {
+function publicLayout({ title, description, body, currentPath = '/', ogImage = '', ogType = 'website', canonicalPath = '', robotsMeta = 'index,follow', jsonLd = null, siteUrl = '' }) {
   const siteTitle = 'شهدای شهرستان بهاباد';
   const fullTitle = title ? `${title} | ${siteTitle}` : `${siteTitle} — آرشیو زندگینامه و وصیت‌نامه شهدا`;
   const desc = description || 'آرشیو اینترنتی زندگینامه، وصیت‌نامه و یاد شهدای شهرستان بهاباد استان یزد؛ گل‌های لاله‌ای که برای اسلام و ایران جان دادند.';
@@ -78,14 +84,20 @@ function publicLayout({ title, description, body, currentPath = '/', ogImage = '
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(fullTitle)}</title>
   <meta name="description" content="${esc(desc)}">
-  <meta name="robots" content="index,follow">
+  <meta name="robots" content="${esc(robotsMeta)}">
+  ${canonicalPath ? `<link rel="canonical" href="${esc(siteUrl ? `${siteUrl}${canonicalPath}` : canonicalPath)}">` : ''}
   <meta name="theme-color" content="#141210">
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="${esc(ogType)}">
   <meta property="og:locale" content="fa_IR">
   <meta property="og:title" content="${esc(fullTitle)}">
   <meta property="og:description" content="${esc(desc)}">
   ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}">` : ''}
+  <meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}">
+  <meta name="twitter:title" content="${esc(fullTitle)}">
+  <meta name="twitter:description" content="${esc(desc)}">
+  ${ogImage ? `<meta name="twitter:image" content="${esc(ogImage)}">` : ''}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\u003c')}</script>` : ''}
   <link rel="stylesheet" href="/css/style.css?v=${ASSET_V}">
 </head>
 <body>
@@ -163,7 +175,7 @@ function martyrCard(martyr, index = 0) {
   </article>`;
 }
 
-function homePage({ featured, totalRecords, operations }) {
+function homePage({ featured, totalRecords, operations, siteUrl = '' }) {
   const heroMartyr = featured && featured[0] ? featured[0] : null;
   const body = `
   <section class="hero">
@@ -235,7 +247,22 @@ function homePage({ featured, totalRecords, operations }) {
       </div>
     </div>
   </section>`;
-  return publicLayout({ title: '', body, currentPath: '/' });
+  return publicLayout({
+    title: '', body, currentPath: '/', canonicalPath: '/', siteUrl,
+    jsonLd: siteUrl ? {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      '@id': `${siteUrl}/#website`,
+      url: `${siteUrl}/`,
+      name: 'شهدای شهرستان بهاباد',
+      inLanguage: 'fa-IR',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${siteUrl}/martyrs?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    } : null,
+  });
 }
 
 function pageUrl(page, { q = '', operation = '', role = '' } = {}) {
@@ -248,7 +275,7 @@ function pageUrl(page, { q = '', operation = '', role = '' } = {}) {
   return `/martyrs${qs ? `?${qs}` : ''}`;
 }
 
-function martyrListPage({ items, total, q, operation, role, operations, roles, page, totalPages }) {
+function martyrListPage({ items, total, q, operation, role, operations, roles, page, totalPages, siteUrl = '' }) {
   const body = `
   <section class="page-hero">
     <div class="wrap">
@@ -292,7 +319,25 @@ function martyrListPage({ items, total, q, operation, role, operations, roles, p
       ${page < totalPages ? `<a href="${esc(pageUrl(page + 1, { q, operation, role }))}">صفحهٔ بعد →</a>` : '<span class="is-disabled">صفحهٔ بعد →</span>'}
     </nav>` : ''}
   </section>`;
-  return publicLayout({ title: 'فهرست شهدا', description: 'فهرست شهدای شهرستان بهاباد استان یزد همراه با زندگینامه و وصیت‌نامه.', body, currentPath: '/martyrs' });
+  return publicLayout({
+    title: 'فهرست شهدا',
+    description: 'فهرست شهدای شهرستان بهاباد استان یزد همراه با زندگینامه و وصیت‌نامه.',
+    body,
+    currentPath: '/martyrs',
+    canonicalPath: page > 1 ? `/martyrs?page=${page}` : '/martyrs',
+    robotsMeta: (q || operation || role) ? 'noindex,follow' : 'index,follow',
+    siteUrl,
+    jsonLd: siteUrl ? {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'CollectionPage', '@id': `${siteUrl}/martyrs#list`, url: `${siteUrl}/martyrs`, name: 'فهرست شهدای شهرستان بهاباد', inLanguage: 'fa-IR' },
+        { '@type': 'BreadcrumbList', itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'خانه', item: `${siteUrl}/` },
+          { '@type': 'ListItem', position: 2, name: 'شهدا', item: `${siteUrl}/martyrs` },
+        ] },
+      ],
+    } : null,
+  });
 }
 
 function factItem(label, value) {
@@ -300,7 +345,7 @@ function factItem(label, value) {
   return `<div class="fact"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
 }
 
-function martyrDetailPage({ martyr, related }) {
+function martyrDetailPage({ martyr, related, siteUrl = '' }) {
   const facts = [
     factItem('نام پدر', martyr.fatherName),
     factItem('تاریخ تولد', martyr.birthDate),
@@ -345,16 +390,47 @@ function martyrDetailPage({ martyr, related }) {
     <div class="sec-head rv"><div><p class="sec-kicker">یاد یاران</p><h2>دیگر شهدای آرشیو</h2></div></div>
     <div class="cards">${related.map((m, i) => martyrCard(m, i)).join('')}</div>
   </section>` : ''}`;
+  const martyrPath = `/martyrs/${encodeURIComponent(martyr.slug)}`;
+  const absoluteImage = martyr.hasImage
+    ? `${siteUrl}${martyrPath}/image`
+    : (/^https?:\/\//i.test(martyr.imageUrl || '') ? martyr.imageUrl : '');
+  const person = {
+    '@type': 'Person',
+    '@id': `${siteUrl}${martyrPath}#person`,
+    name: martyr.fullName,
+    url: `${siteUrl}${martyrPath}`,
+    description,
+    inLanguage: 'fa-IR',
+    ...(absoluteImage ? { image: absoluteImage } : {}),
+    ...(martyr.role ? { jobTitle: martyr.role } : {}),
+    ...(martyr.birthPlace ? { birthPlace: { '@type': 'Place', name: martyr.birthPlace } } : {}),
+    ...(martyr.martyrdomPlace ? { deathPlace: { '@type': 'Place', name: martyr.martyrdomPlace } } : {}),
+    ...(martyr.fatherName ? { parent: { '@type': 'Person', name: martyr.fatherName } } : {}),
+  };
   return publicLayout({
     title: `شهید ${martyr.fullName}`,
     description,
     body,
     currentPath: '/martyrs',
-    ogImage: /^https?:\/\//i.test(martyr.imageUrl || '') ? martyr.imageUrl : '',
+    canonicalPath: martyrPath,
+    siteUrl,
+    ogType: 'article',
+    ogImage: absoluteImage,
+    jsonLd: siteUrl ? {
+      '@context': 'https://schema.org',
+      '@graph': [
+        person,
+        { '@type': 'BreadcrumbList', itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'خانه', item: `${siteUrl}/` },
+          { '@type': 'ListItem', position: 2, name: 'شهدا', item: `${siteUrl}/martyrs` },
+          { '@type': 'ListItem', position: 3, name: `شهید ${martyr.fullName}`, item: `${siteUrl}${martyrPath}` },
+        ] },
+      ],
+    } : null,
   });
 }
 
-function aboutPage() {
+function aboutPage(siteUrl = '') {
   const body = `
   <section class="page-hero">
     <div class="wrap">
@@ -393,7 +469,24 @@ function aboutPage() {
       </div>
     </article>
   </section>`;
-  return publicLayout({ title: 'دربارهٔ بهاباد و این آرشیو', description: 'دربارهٔ شهرستان بهاباد یزد، ملاعبدالله بهابادی و هدف آرشیو شهدای بهاباد.', body, currentPath: '/about' });
+  return publicLayout({
+    title: 'دربارهٔ بهاباد و این آرشیو',
+    description: 'دربارهٔ شهرستان بهاباد یزد، ملاعبدالله بهابادی و هدف آرشیو شهدای بهاباد.',
+    body,
+    currentPath: '/about',
+    canonicalPath: '/about',
+    siteUrl,
+    jsonLd: siteUrl ? {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebPage', '@id': `${siteUrl}/about#webpage`, url: `${siteUrl}/about`, name: 'درباره بهاباد و شهدای بهاباد', inLanguage: 'fa-IR' },
+        { '@type': 'BreadcrumbList', itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'خانه', item: `${siteUrl}/` },
+          { '@type': 'ListItem', position: 2, name: 'درباره بهاباد', item: `${siteUrl}/about` },
+        ] },
+      ],
+    } : null,
+  });
 }
 
 function notFoundPage() {
@@ -403,7 +496,7 @@ function notFoundPage() {
     <p>ممکن است لینک تغییر کرده باشد یا پروندهٔ شهید هنوز منتشر نشده باشد.</p>
     <a class="btn btn--dark" href="/martyrs">مشاهدهٔ فهرست شهدا</a>
   </section>`;
-  return publicLayout({ title: 'صفحه پیدا نشد', description: 'صفحه مورد نظر یافت نشد.', body, currentPath: '/' });
+  return publicLayout({ title: 'صفحه پیدا نشد', description: 'صفحه مورد نظر یافت نشد.', body, currentPath: '/', robotsMeta: 'noindex,follow' });
 }
 
 function errorPage() {
@@ -412,7 +505,7 @@ function errorPage() {
     <p>لطفاً چند دقیقهٔ دیگر دوباره تلاش کنید.</p>
     <a class="btn btn--dark" href="/">بازگشت به خانه</a>
   </section>`;
-  return publicLayout({ title: 'خطای سرور', description: 'خطایی رخ داد.', body, currentPath: '/' });
+  return publicLayout({ title: 'خطای سرور', description: 'خطایی رخ داد.', body, currentPath: '/', robotsMeta: 'noindex,follow' });
 }
 
 function loginPage({ csrfToken, error = '', next = '/admin' }) {
@@ -434,7 +527,7 @@ function loginPage({ csrfToken, error = '', next = '/admin' }) {
       <a class="back-link" href="/">بازگشت به سایت</a>
     </div>
   </section>`;
-  return publicLayout({ title: 'ورود مدیر', description: 'ورود مدیران آرشیو شهدای بهاباد.', body, currentPath: '/admin/login' });
+  return publicLayout({ title: 'ورود مدیر', description: 'ورود مدیران آرشیو شهدای بهاباد.', body, currentPath: '/admin/login', robotsMeta: 'noindex,nofollow' });
 }
 
 // ---------------- Admin ----------------
@@ -556,7 +649,7 @@ function martyrFormFields({ martyr = {}, errors = [] }) {
       <div class="field">
         <label for="imageUrl">لینک تصویر شهید</label>
         <input id="imageUrl" name="imageUrl" type="url" maxlength="2048" dir="ltr" style="text-align:left" value="${v('imageUrl')}" placeholder="https://…">
-        <small class="hint">عکس را روی هاست عکس بگذارید و لینکش را اینجا بیاورید؛ اگر خالی باشد، کاشی نام شهید نمایش داده می‌شود.</small>
+        <small class="hint">اگر از بخش «تصویر شهید» در پایین فرم عکس آپلود کرده‌اید، این فیلد را خالی بگذارید؛ در غیر این صورت لینک تصویر خارجی را اینجا بیاورید.</small>
       </div>
     </div>
   </fieldset>
@@ -604,13 +697,23 @@ function martyrFormFields({ martyr = {}, errors = [] }) {
         <span>منتشر شود (در سایت عمومی و گوگل دیده شود)</span>
       </label>
     </div>
+  </fieldset>
+
+  <fieldset class="group">
+    <legend>تصویر شهید</legend>
+    <div class="field">
+      <label for="image">آپلود مستقیم تصویر (ذخیره در دیتابیس)</label>
+      <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+      <small class="hint">عکس مستقیماً داخل دیتابیس ذخیره می‌شود و نیازی به لینک خارجی نیست. حداکثر حجم مجاز ۲ مگابایت است و فرمت‌های JPG، PNG، WebP و GIF پشتیبانی می‌شوند. اگر فایل جدیدی انتخاب نکنید، تصویر فعلی باقی می‌ماند.</small>
+      ${martyr.hasImage && martyr.slug ? `<div class="current-image"><img id="image-preview" class="form-thumb" src="/martyrs/${esc(encodeURIComponent(martyr.slug))}/image" alt="تصویر فعلی شهید ${esc(martyr.fullName || '')}"><label class="check check--inline"><input type="checkbox" name="removeImage" value="on"><span>حذف تصویر آپلودشدهٔ فعلی</span></label></div>` : '<img id="image-preview" class="form-thumb" alt="" hidden>'}
+    </div>
   </fieldset>`;
 }
 
 function martyrFormPage({ admin, csrfToken, martyr = {}, errors = [], isEdit = false, notice = '' }) {
   const action = isEdit ? `/admin/martyrs/${esc(martyr.id)}` : '/admin/martyrs';
   const body = `
-    <form class="form" method="post" action="${action}">
+    <form class="form" method="post" action="${action}" enctype="multipart/form-data">
       <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
       ${martyrFormFields({ martyr, errors })}
       <div class="form-actions">
@@ -641,11 +744,11 @@ function adminMartyrsPage({ admin, csrfToken, items, total, q, page, totalPages,
         <thead><tr><th>شهید</th><th>عملیات / سمت</th><th>تاریخ شهادت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
         <tbody>
           ${items.map((m) => `<tr>
-            <td><strong>شهید ${esc(m.fullName)}</strong><small dir="ltr">${esc(m.slug)}</small></td>
-            <td>${esc([m.operation, m.role].filter(Boolean).join(' ـ ') || '—')}</td>
-            <td>${esc(m.martyrdomDate || '—')}</td>
-            <td><span class="tag ${m.isPublished ? 'tag--ok' : 'tag--draft'}">${m.isPublished ? 'منتشرشده' : 'پیش‌نویس'}</span></td>
-            <td class="row-actions">
+            <td data-label="شهید"><strong>شهید ${esc(m.fullName)}</strong><small dir="ltr">${esc(m.slug)}</small></td>
+            <td data-label="عملیات / سمت">${esc([m.operation, m.role].filter(Boolean).join(' ـ ') || '—')}</td>
+            <td data-label="تاریخ شهادت">${esc(m.martyrdomDate || '—')}</td>
+            <td data-label="وضعیت"><span class="tag ${m.isPublished ? 'tag--ok' : 'tag--draft'}">${m.isPublished ? 'منتشرشده' : 'پیش‌نویس'}</span></td>
+            <td class="row-actions" data-label="عملیات">
               <a class="btn btn--small btn--line" href="/admin/martyrs/${esc(m.id)}/edit">ویرایش</a>
               ${m.isPublished ? `<a class="btn btn--small btn--ghost" href="/martyrs/${esc(encodeURIComponent(m.slug))}" target="_blank" rel="noopener">مشاهده</a>` : ''}
               <form method="post" action="/admin/martyrs/${esc(m.id)}/delete" data-confirm="این پروندهٔ شهید حذف شود؟ این کار قابل برگشت نیست.">
@@ -706,10 +809,10 @@ function usersPage({ admin, csrfToken, users, errors = [], old = {}, notice = ''
           ${users.map((u) => {
             const isSelf = u.id === admin.id;
             return `<tr>
-              <td><strong>${esc(u.displayName || u.username)}</strong><small dir="ltr">${esc(u.username)}${isSelf ? ' (شما)' : ''}</small></td>
-              <td>${esc(u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '—')}</td>
-              <td><span class="tag ${u.isActive ? 'tag--ok' : 'tag--draft'}">${u.isActive ? 'فعال' : 'غیرفعال'}</span></td>
-              <td>
+              <td data-label="مدیر"><strong>${esc(u.displayName || u.username)}</strong><small dir="ltr">${esc(u.username)}${isSelf ? ' (شما)' : ''}</small></td>
+              <td data-label="آخرین ورود">${esc(u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '—')}</td>
+              <td data-label="وضعیت"><span class="tag ${u.isActive ? 'tag--ok' : 'tag--draft'}">${u.isActive ? 'فعال' : 'غیرفعال'}</span></td>
+              <td data-label="عملیات">
                 <div class="row-actions">
                   <details class="inline-details">
                     <summary class="btn btn--small btn--line">تغییر رمز</summary>
@@ -788,11 +891,11 @@ function auditPage({ admin, csrfToken, items }) {
         <thead><tr><th>زمان</th><th>مدیر</th><th>اقدام</th><th>جزئیات</th><th>IP</th></tr></thead>
         <tbody>
           ${items.map((a) => `<tr>
-            <td>${esc(formatDateTime(a.createdAt))}</td>
-            <td>${esc(a.username || '—')}</td>
-            <td><code dir="ltr">${esc(a.action)}</code></td>
-            <td>${esc(a.details || '—')}</td>
-            <td><code dir="ltr">${esc(a.ip || '—')}</code></td>
+            <td data-label="زمان">${esc(formatDateTime(a.createdAt))}</td>
+            <td data-label="مدیر">${esc(a.username || '—')}</td>
+            <td data-label="اقدام"><code dir="ltr">${esc(a.action)}</code></td>
+            <td data-label="جزئیات">${esc(a.details || '—')}</td>
+            <td data-label="IP"><code dir="ltr">${esc(a.ip || '—')}</code></td>
           </tr>`).join('') || '<tr><td colspan="5" class="empty-cell">فعالیتی ثبت نشده است.</td></tr>'}
         </tbody>
       </table>

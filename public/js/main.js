@@ -102,6 +102,23 @@
     });
   });
 
+  /* پیش‌نمایش زندهٔ تصویر انتخاب‌شده در فرم شهید */
+  var imageInput = document.getElementById('image');
+  var imagePreview = document.getElementById('image-preview');
+  if (imageInput && imagePreview && window.FileReader) {
+    imageInput.addEventListener('change', function () {
+      var file = imageInput.files && imageInput.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        imagePreview.src = reader.result;
+        imagePreview.hidden = false;
+        imagePreview.alt = 'پیش‌نمایش تصویر انتخاب‌شده';
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   /* سال فارسی در فوتر (جایگزین پیش‌فرض سمت سرور) */
   document.querySelectorAll('[data-fa-year]').forEach(function (el) {
     try {
