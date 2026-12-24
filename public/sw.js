@@ -1,13 +1,13 @@
 /* سرویس‌ورکر PWA — شهدای بهاباد
    صفحات: شبکه‌اول + کش آفلاین | استاتیک: کش‌اول | پنل و API هرگز کش نمی‌شوند */
-const STATIC_CACHE = 'bahabad-static-v2';
-const PAGE_CACHE = 'bahabad-pages-v2';
+const STATIC_CACHE = 'bahabad-static-v3';
+const PAGE_CACHE = 'bahabad-pages-v3';
 
 const PRECACHE = [
   '/favicon.svg',
   '/manifest.webmanifest',
-  '/css/style.css?v=7',
-  '/js/main.js?v=7',
+  '/css/style.css?v=8',
+  '/js/main.js?v=8',
   '/js/theme-init.js',
   '/offline.html',
   '/icons/icon-192.png',

@@ -97,7 +97,7 @@ function martyrAvatar(martyr, className = '') {
   return `<div class="avatar ${esc(className)}" aria-hidden="true"><span>${esc(initials(martyr.fullName))}</span><small>شهید</small></div>`;
 }
 
-const ASSET_V = '7';
+const ASSET_V = '8';
 
 function publicLayout({ title, description, body, currentPath = '/', ogImage = '', ogType = 'website', canonicalPath = '', robotsMeta = 'index,follow', jsonLd = null, siteUrl = '', settings = {} }) {
   const siteTitle = siteNameOf(settings);
