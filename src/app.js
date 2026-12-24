@@ -311,6 +311,12 @@ function createApp() {
     return next();
   });
 
+  app.get('/sw.js', (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.set('Service-Worker-Allowed', '/');
+    return res.sendFile(path.join(config.rootDir, 'public', 'sw.js'));
+  });
+
   app.use(express.static(path.join(config.rootDir, 'public'), {
     index: false,
     maxAge: config.isProduction ? '1d' : 0,

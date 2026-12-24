@@ -1372,3 +1372,163 @@ html, body { overflow-x: clip; }
   .tbl td.empty-cell { text-align: center; }
   .tbl td.empty-cell::before { content: none; }
 }
+
+/* ---------- PWA: دارک‌مود، منوی پایین، انتقال نرم صفحه ---------- */
+:root { color-scheme: light; }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --stone: #14110e;
+  --paper: #211d18;
+  --sand: #2b251e;
+  --line: #413a2d;
+  --line-soft: #352f26;
+  --text: #ece4d0;
+  --muted: #ab9f88;
+  --gold-dark: #d9b45c;
+  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 26px 50px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] .sec-head h2,
+html[data-theme="dark"] .mcard-body h3,
+html[data-theme="dark"] .facts h2,
+html[data-theme="dark"] .fact dd,
+html[data-theme="dark"] .reading h2,
+html[data-theme="dark"] .article h2,
+html[data-theme="dark"] .login-card h1,
+html[data-theme="dark"] .admin-title,
+html[data-theme="dark"] .panel-head h2,
+html[data-theme="dark"] .stat strong,
+html[data-theme="dark"] .monument-cap strong,
+html[data-theme="dark"] .oops h1,
+html[data-theme="dark"] .field label,
+html[data-theme="dark"] .filter-field label,
+html[data-theme="dark"] .login-card label,
+html[data-theme="dark"] .group legend { color: #f2ead8; }
+html[data-theme="dark"] .mcard-meta { color: var(--gold-bright); }
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { background: #262019; border-color: var(--line); color: var(--text); }
+html[data-theme="dark"] .btn--line { border-color: rgba(240, 232, 213, .45); color: var(--paper); }
+html[data-theme="dark"] .btn--line:hover { background: var(--gold); border-color: var(--gold); color: #241a05; }
+html[data-theme="dark"] .pager a { color: var(--paper); }
+html[data-theme="dark"] .op-row { color: var(--paper); }
+html[data-theme="dark"] .op-row:hover { color: var(--gold-bright); }
+html[data-theme="dark"] .check,
+html[data-theme="dark"] .inline-form { background: #2c261e; }
+html[data-theme="dark"] .tbl th { background: #2c261e; color: #f2ead8; }
+html[data-theme="dark"] .tbl tbody tr:hover { background: #262019; }
+html[data-theme="dark"] .reading-body p { color: #d9cfb6; }
+html[data-theme="dark"] .article p { color: #cfc5ab; }
+html[data-theme="dark"] .hero-search input { background: transparent; }
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 42px; height: 42px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 164, 92, .55);
+  background: transparent;
+  color: var(--gold-soft);
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background .2s ease, transform .15s ease;
+}
+.theme-toggle:hover { background: rgba(201, 164, 92, .16); }
+.theme-toggle:active { transform: scale(.93); }
+.theme-toggle .nav-ico { width: 20px; height: 20px; }
+.theme-toggle--side { margin-top: 12px; }
+.ico-sun { display: none; }
+html[data-theme="dark"] .ico-sun { display: block; }
+html[data-theme="dark"] .ico-moon { display: none; }
+.main-nav { margin-inline-start: auto; }
+
+/* نوار پیشرفت ناوبری نرم + انیمیشن ورود صفحه */
+.nav-progress {
+  position: fixed;
+  top: 0; inset-inline-start: 0;
+  height: 3px;
+  width: 0;
+  background: linear-gradient(90deg, var(--red), var(--gold-bright));
+  z-index: 140;
+  opacity: 0;
+  transition: width .35s ease, opacity .25s ease;
+}
+body.is-navigating .nav-progress { width: 65%; opacity: 1; }
+main#main { transition: opacity .18s ease, transform .18s ease; }
+body.is-navigating main#main { opacity: .4; transform: translateY(6px); }
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.page-enter { animation: pageEnter .5s cubic-bezier(.22, .61, .36, 1); }
+
+/* منوی پایین (سبک اپ) */
+.bottom-nav { display: none; }
+.bottom-item[hidden] { display: none !important; }
+.bottom-item .nav-ico { width: 22px; height: 22px; }
+@media (max-width: 900px) {
+  body.has-bottom-nav { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  .bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0; inset-inline: 0;
+    z-index: 110;
+    background: rgba(20, 18, 16, .96);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(201, 164, 92, .45);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+  }
+  .bottom-item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    background: none;
+    border: none;
+    border-radius: 14px;
+    color: #b3aa94;
+    font: inherit;
+    font-size: .72rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color .2s ease, background .2s ease, transform .12s ease;
+  }
+  .bottom-item:active { transform: scale(.95); }
+  .bottom-item.is-active { color: var(--gold-bright); background: rgba(201, 164, 92, .15); }
+}
+
+/* منوی کناری ادمین: آیکون‌دار + گرید دکمه‌ای در موبایل */
+.side-nav a { display: flex; align-items: center; gap: 10px; }
+.side-ico { width: 18px; height: 18px; flex: 0 0 auto; }
+@media (max-width: 980px) {
+  .side-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .side-nav a { justify-content: center; text-align: center; }
+}
+@media (max-width: 760px) {
+  .side { padding: 16px 14px; gap: 14px; }
+  .side-brand { padding: 2px 4px; }
+  .side-nav { grid-template-columns: 1fr 1fr; }
+  .side-nav a { padding: 12px 10px; font-size: .92rem; }
+  .side-user { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .side-user span { font-size: .75rem; }
+  .side-user small { margin-bottom: 0; }
+  .side-user .theme-toggle { margin-top: 0; }
+  .side-user form { margin-inline-start: auto; }
+  .side-user .btn { width: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter { animation: none; }
+  main#main, .nav-progress { transition: none; }
+}

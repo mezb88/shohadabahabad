@@ -58,6 +58,27 @@ const tulipSvg = `<svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"
   <path d="M32 47c-3.6-.9-6.3-3-7.8-6.2 3.7.4 6.5 2.4 7.8 6.2Z" fill="#d4af37"/>
 </svg>`;
 
+
+const moonSvg = `<svg class="nav-ico ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+const sunSvg = `<svg class="nav-ico ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+const homeNavSvg = `<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>`;
+const tulipNavSvg = `<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c1.9 2.8 3 5.2 3 7.8 0 0-1.2 2.2-3 2.2s-3-2.2-3-2.2C9 8.2 10.1 5.8 12 3Z"/><path d="M12 13v8"/><path d="M12 17c-2.2-.5-3.9-2-4.8-4.2 2 .3 3.7 1.7 4.8 4.2Z"/><path d="M12 15.5c2.2-.5 3.9-2 4.8-4.2-2 .3-3.7 1.7-4.8 4.2Z"/></svg>`;
+const bookNavSvg = `<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`;
+const downloadSvg = `<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>`;
+
+function themeToggleButton(extraClass = '') {
+  return `<button type="button" class="theme-toggle ${esc(extraClass)}" data-theme-toggle aria-pressed="false" aria-label="تغییر حالت روشن و تیره" title="حالت تیره / روشن">${moonSvg}${sunSvg}</button>`;
+}
+
+const sideIcoAttrs = 'class="side-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+const icoGrid = `<svg ${sideIcoAttrs}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>`;
+const icoBook = `<svg ${sideIcoAttrs}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
+const icoPlus = `<svg ${sideIcoAttrs}><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>`;
+const icoUsers = `<svg ${sideIcoAttrs}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+const icoUser = `<svg ${sideIcoAttrs}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+const icoActivity = `<svg ${sideIcoAttrs}><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`;
+const icoExternal = `<svg ${sideIcoAttrs}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>`;
+
 function martyrAvatar(martyr, className = '') {
   const isHero = String(className).includes('hero');
   const sizeAttrs = isHero ? ' width="208" height="272"' : ' width="126" height="162"';
@@ -71,7 +92,7 @@ function martyrAvatar(martyr, className = '') {
   return `<div class="avatar ${esc(className)}" aria-hidden="true"><span>${esc(initials(martyr.fullName))}</span><small>شهید</small></div>`;
 }
 
-const ASSET_V = '6';
+const ASSET_V = '7';
 
 function publicLayout({ title, description, body, currentPath = '/', ogImage = '', ogType = 'website', canonicalPath = '', robotsMeta = 'index,follow', jsonLd = null, siteUrl = '' }) {
   const siteTitle = 'شهدای شهرستان بهاباد';
@@ -98,11 +119,16 @@ function publicLayout({ title, description, body, currentPath = '/', ogImage = '
   ${ogImage ? `<meta name="twitter:image" content="${esc(ogImage)}">` : ''}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\u003c')}</script>` : ''}
+  <script src="/js/theme-init.js"></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="/css/style.css?v=${ASSET_V}">
 </head>
-<body>
+<body class="has-bottom-nav">
   <a class="skip-link" href="#main">پرش به محتوای اصلی</a>
   <div class="scroll-progress" data-scroll-progress aria-hidden="true"></div>
+  <div class="nav-progress" aria-hidden="true"></div>
+  <p class="sr-only" id="page-announcer" role="status" aria-live="polite"></p>
   <header class="site-head" data-site-head>
     <div class="wrap head-wrap">
       <a class="brand" href="/">
@@ -112,13 +138,14 @@ function publicLayout({ title, description, body, currentPath = '/', ogImage = '
           <small>آرشیو یادمان شهرستان بهاباد ـ یزد</small>
         </span>
       </a>
+      ${themeToggleButton('theme-toggle--head')}
       <button class="nav-btn" type="button" data-nav-toggle aria-expanded="false" aria-controls="primary-nav" aria-label="باز کردن منو">
         <span></span><span></span><span></span>
       </button>
       <nav id="primary-nav" class="main-nav" aria-label="ناوبری اصلی">
-        <a href="/" class="${currentPath === '/' ? 'is-active' : ''}">خانه</a>
-        <a href="/martyrs" class="${currentPath.startsWith('/martyrs') ? 'is-active' : ''}">شهدا</a>
-        <a href="/about" class="${currentPath === '/about' ? 'is-active' : ''}">دربارهٔ بهاباد</a>
+        <a href="/" data-nav-path="/" class="${currentPath === '/' ? 'is-active' : ''}">خانه</a>
+        <a href="/martyrs" data-nav-path="/martyrs" class="${currentPath.startsWith('/martyrs') ? 'is-active' : ''}">شهدا</a>
+        <a href="/about" data-nav-path="/about" class="${currentPath === '/about' ? 'is-active' : ''}">دربارهٔ بهاباد</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a class="nav-admin" href="/admin/login">ورود مدیر</a>
       </nav>
@@ -152,6 +179,13 @@ function publicLayout({ title, description, body, currentPath = '/', ogImage = '
       <span>ساخته‌شده با احترام به یاد شهدا</span>
     </div>
   </footer>
+  <nav class="bottom-nav" aria-label="منوی ناوبری موبایل">
+    <a href="/" data-nav-path="/" class="bottom-item ${currentPath === '/' ? 'is-active' : ''}">${homeNavSvg}<span>خانه</span></a>
+    <a href="/martyrs" data-nav-path="/martyrs" class="bottom-item ${currentPath.startsWith('/martyrs') ? 'is-active' : ''}">${tulipNavSvg}<span>شهدا</span></a>
+    <a href="/about" data-nav-path="/about" class="bottom-item ${currentPath === '/about' ? 'is-active' : ''}">${bookNavSvg}<span>درباره</span></a>
+    <button type="button" class="bottom-item" data-theme-toggle aria-pressed="false" aria-label="تغییر حالت تیره و روشن">${moonSvg}${sunSvg}<span>حالت تیره</span></button>
+    <button type="button" class="bottom-item" id="pwa-install" hidden>${downloadSvg}<span>نصب اپ</span></button>
+  </nav>
   <script src="/js/main.js?v=${ASSET_V}" defer></script>
 </body>
 </html>`;
@@ -542,6 +576,7 @@ function adminLayout({ title, admin, body, currentPath = '/admin', csrfToken, no
   <title>${esc(title)} | پنل مدیریت شهدای بهاباد</title>
   <meta name="robots" content="noindex,nofollow">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script src="/js/theme-init.js"></script>
   <link rel="stylesheet" href="/css/style.css?v=${ASSET_V}">
 </head>
 <body class="admin-body">
@@ -551,18 +586,19 @@ function adminLayout({ title, admin, body, currentPath = '/admin', csrfToken, no
     <aside class="side">
       <a class="side-brand" href="/admin">${tulipSvg}<span><strong>پنل مدیریت</strong><small>آرشیو شهدای بهاباد</small></span></a>
       <nav class="side-nav" aria-label="منوی پنل مدیریت">
-        <a href="/admin" class="${currentPath === '/admin' ? 'is-active' : ''}">داشبورد</a>
-        <a href="/admin/martyrs" class="${currentPath.startsWith('/admin/martyrs') ? 'is-active' : ''}">پرونده‌های شهدا</a>
-        <a href="/admin/martyrs/new" class="${currentPath === '/admin/martyrs/new' ? 'is-active' : ''}">افزودن شهید جدید</a>
-        <a href="/admin/users" class="${currentPath.startsWith('/admin/users') ? 'is-active' : ''}">مدیران سایت</a>
-        <a href="/admin/account" class="${currentPath.startsWith('/admin/account') ? 'is-active' : ''}">حساب من</a>
-        <a href="/admin/audit" class="${currentPath.startsWith('/admin/audit') ? 'is-active' : ''}">گزارش فعالیت‌ها</a>
-        <a href="/" target="_blank" rel="noopener">مشاهدهٔ سایت ↗</a>
+        <a href="/admin" class="${currentPath === '/admin' ? 'is-active' : ''}">${icoGrid}<span>داشبورد</span></a>
+        <a href="/admin/martyrs" class="${currentPath.startsWith('/admin/martyrs') ? 'is-active' : ''}">${icoBook}<span>پرونده‌های شهدا</span></a>
+        <a href="/admin/martyrs/new" class="${currentPath === '/admin/martyrs/new' ? 'is-active' : ''}">${icoPlus}<span>افزودن شهید جدید</span></a>
+        <a href="/admin/users" class="${currentPath.startsWith('/admin/users') ? 'is-active' : ''}">${icoUsers}<span>مدیران سایت</span></a>
+        <a href="/admin/account" class="${currentPath.startsWith('/admin/account') ? 'is-active' : ''}">${icoUser}<span>حساب من</span></a>
+        <a href="/admin/audit" class="${currentPath.startsWith('/admin/audit') ? 'is-active' : ''}">${icoActivity}<span>گزارش فعالیت‌ها</span></a>
+        <a href="/" target="_blank" rel="noopener">${icoExternal}<span>مشاهدهٔ سایت</span></a>
       </nav>
       <div class="side-user">
         <span>مدیر واردشده</span>
         <strong>${esc(admin.displayName || admin.username)}</strong>
         <small dir="ltr">${esc(admin.username)}</small>
+        ${themeToggleButton('theme-toggle--side')}
         <form method="post" action="/admin/logout">
           <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
           <button class="btn btn--danger-soft btn--block" type="submit">خروج از پنل</button>
