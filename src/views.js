@@ -86,7 +86,7 @@ const icoSliders = `<svg ${sideIcoAttrs}><path d="M4 6h9M19 6h1M4 12h3M13 12h7M4
 
 function martyrAvatar(martyr, className = '') {
   const isHero = String(className).includes('hero');
-  const sizeAttrs = isHero ? ' width="208" height="272"' : ' width="126" height="162"';
+  const sizeAttrs = isHero ? ' width="360" height="480"' : ' width="320" height="400"';
   const loadAttrs = isHero ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"';
   if (martyr.hasImage && martyr.slug) {
     return `<img class="avatar avatar--photo ${esc(className)}" src="/martyrs/${esc(encodeURIComponent(martyr.slug))}/image" alt="تصویر شهید ${esc(martyr.fullName)}"${sizeAttrs}${loadAttrs} referrerpolicy="no-referrer">`;
@@ -97,7 +97,7 @@ function martyrAvatar(martyr, className = '') {
   return `<div class="avatar ${esc(className)}" aria-hidden="true"><span>${esc(initials(martyr.fullName))}</span><small>شهید</small></div>`;
 }
 
-const ASSET_V = '10';
+const ASSET_V = '11';
 
 function publicLayout({ title, description, body, currentPath = '/', ogImage = '', ogType = 'website', canonicalPath = '', robotsMeta = 'index,follow', jsonLd = null, siteUrl = '', settings = {} }) {
   const siteTitle = siteNameOf(settings);
@@ -218,7 +218,6 @@ function martyrCard(martyr, index = 0) {
 
 function homePage({ featured, totalRecords, operations, siteUrl = '', settings = {} }) {
   const siteName = siteNameOf(settings);
-  const heroMartyr = featured && featured[0] ? featured[0] : null;
   const heroLines = String(settings.heroTitle || '').split('\n').map((line) => line.trim()).filter(Boolean);
   const heroTitleHtml = heroLines.length
     ? heroLines.map((line, idx) => (idx === heroLines.length - 1 && heroLines.length > 1 ? `<span class="hero-title-accent">${esc(line)}</span>` : esc(line))).join('<br>')
@@ -244,10 +243,9 @@ function homePage({ featured, totalRecords, operations, siteUrl = '', settings =
         </div>
       </div>
       <div class="monument rv">
-        <div class="arch-frame">
-          ${heroMartyr ? martyrAvatar(heroMartyr, 'hero') : tulipSvg}
+        <div class="arch-frame" aria-hidden="true">
+          ${tulipSvg}
         </div>
-        ${heroMartyr ? `<a class="monument-cap" href="/martyrs/${esc(encodeURIComponent(heroMartyr.slug))}"><small>از پرونده‌های این آرشیو</small><strong>شهید ${esc(heroMartyr.fullName)}</strong></a>` : ''}
         ${heroQuote ? `<blockquote class="hero-quote"><p>«${esc(heroQuote)}»</p>${heroQuoteAuthor ? `<cite>${esc(heroQuoteAuthor)}</cite>` : ''}</blockquote>` : ''}
       </div>
     </div>
