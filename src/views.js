@@ -97,7 +97,7 @@ function martyrAvatar(martyr, className = '') {
   return `<div class="avatar ${esc(className)}" aria-hidden="true"><span>${esc(initials(martyr.fullName))}</span><small>شهید</small></div>`;
 }
 
-const ASSET_V = '9';
+const ASSET_V = '10';
 
 function publicLayout({ title, description, body, currentPath = '/', ogImage = '', ogType = 'website', canonicalPath = '', robotsMeta = 'index,follow', jsonLd = null, siteUrl = '', settings = {} }) {
   const siteTitle = siteNameOf(settings);
@@ -420,7 +420,7 @@ function martyrDetailPage({ martyr, related, siteUrl = '', settings = {} }) {
     ${facts ? `<aside class="facts" aria-label="مشخصات شهید"><h2>مشخصات شهید</h2><dl>${facts}</dl></aside>` : ''}
     <div class="mtext">
       ${martyr.biography ? `<section class="reading"><p class="sec-kicker">زندگینامه</p><h2>زندگی و شهادت شهید ${esc(martyr.fullName)}</h2><div class="reading-body">${paragraphs(martyr.biography)}</div></section>` : ''}
-      ${martyr.testament ? `<section class="reading will"><p class="sec-kicker">وصیت‌نامه</p><h2>وصیت‌نامهٔ شهید ${esc(martyr.fullName)}</h2><div class="will-body">${paragraphs(martyr.testament)}</div></section>` : ''}
+      ${(martyr.testament || martyr.hasTestamentFile) ? `<section class="reading will"><p class="sec-kicker">وصیت‌نامه</p><h2>وصیت‌نامهٔ شهید ${esc(martyr.fullName)}</h2>${martyr.testament ? `<div class="will-body">${paragraphs(martyr.testament)}</div>` : ''}${martyr.hasTestamentFile ? `<div class="will-file"><p class="will-file-text">نسخهٔ فایل وصیت‌نامهٔ شهید ${esc(martyr.fullName)} را می‌توانید در صفحهٔ جدید مشاهده یا دانلود کنید.</p><a class="btn btn--dark" href="/martyrs/${esc(encodeURIComponent(martyr.slug))}/testament-file" target="_blank" rel="noopener">مشاهده / دانلود فایل وصیت‌نامه</a></div>` : ''}</section>` : ''}
     </div>
   </section>
 
@@ -713,8 +713,14 @@ function martyrFormFields({ martyr = {}, errors = [] }) {
       <textarea id="biography" name="biography" rows="10" maxlength="20000" placeholder="زندگینامهٔ شهید را اینجا بنویسید؛ برای پاراگراف جدید یک خط خالی بگذارید.">${esc(martyr.biography || '')}</textarea>
     </div>
     <div class="field">
-      <label for="testament">وصیت‌نامه</label>
+      <label for="testament">متن وصیت‌نامه</label>
       <textarea id="testament" name="testament" rows="12" maxlength="20000" placeholder="متن وصیت‌نامهٔ شهید را اینجا بنویسید.">${esc(martyr.testament || '')}</textarea>
+    </div>
+    <div class="field">
+      <label for="testamentFile">فایل وصیت‌نامه (اختیاری — PDF، تصویر یا متن)</label>
+      <input id="testamentFile" name="testamentFile" type="file" accept=".pdf,.txt,image/png,image/jpeg,image/webp,image/gif">
+      <small class="hint">علاوه بر متن بالا می‌توانید اسکن یا فایل وصیت‌نامه را هم پیوست کنید؛ حداکثر حجم ۵ مگابایت. در صفحهٔ شهید، متن وصیت‌نامه نمایش داده می‌شود و فایل هم با دکمهٔ «مشاهده / دانلود فایل وصیت‌نامه» در دسترس است. اگر فایل جدیدی انتخاب نکنید، فایل فعلی باقی می‌ماند.</small>
+      ${martyr.hasTestamentFile && martyr.slug ? `<div class="file-current"><span class="file-current-name">فایل فعلی: ${esc(martyr.testamentFilename || 'فایل وصیت‌نامه')}</span><a class="btn btn--small btn--line" href="/martyrs/${esc(encodeURIComponent(martyr.slug))}/testament-file" target="_blank" rel="noopener">مشاهده فایل فعلی</a><label class="check check--inline"><input type="checkbox" name="removeTestamentFile" value="on"><span>حذف فایل وصیت‌نامهٔ فعلی</span></label></div>` : ''}
     </div>
   </fieldset>
 
@@ -778,7 +784,7 @@ function adminMartyrsPage({ admin, csrfToken, items, total, q, page, totalPages,
         <thead><tr><th>شهید</th><th>عملیات / سمت</th><th>تاریخ شهادت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
         <tbody>
           ${items.map((m) => `<tr>
-            <td data-label="شهید"><strong>شهید ${esc(m.fullName)}</strong><small dir="ltr">${esc(m.slug)}</small></td>
+            <td data-label="شهید"><strong>شهید ${esc(m.fullName)}</strong><small dir="ltr">${esc(m.slug)}</small>${m.hasTestamentFile ? '<span class="tag tag--file">فایل وصیت‌نامه دارد</span>' : ''}</td>
             <td data-label="عملیات / سمت">${esc([m.operation, m.role].filter(Boolean).join(' ـ ') || '—')}</td>
             <td data-label="تاریخ شهادت">${esc(m.martyrdomDate || '—')}</td>
             <td data-label="وضعیت"><span class="tag ${m.isPublished ? 'tag--ok' : 'tag--draft'}">${m.isPublished ? 'منتشرشده' : 'پیش‌نویس'}</span></td>

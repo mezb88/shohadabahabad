@@ -98,7 +98,7 @@ function field(body, name, maxLength) {
   return value.slice(0, maxLength);
 }
 
-async function parseMartyrForm(body, { existingId = null, uploadedImage = null, removeImage = false } = {}) {
+async function parseMartyrForm(body, { existingId = null, uploadedImage = null, removeImage = false, uploadedTestament = null, removeTestamentFile = false } = {}) {
   const errors = [];
   const fullName = field(body, 'fullName', 120);
   if (fullName.length < 2) errors.push('نام و نام خانوادگی شهید را کامل بنویسید.');
@@ -153,6 +153,10 @@ async function parseMartyrForm(body, { existingId = null, uploadedImage = null, 
     imageData: uploadedImage ? uploadedImage.buffer : null,
     imageMime: uploadedImage ? uploadedImage.mime : '',
     imageAction: uploadedImage ? 'set' : (removeImage ? 'clear' : 'keep'),
+    testamentData: uploadedTestament ? uploadedTestament.buffer : null,
+    testamentMime: uploadedTestament ? uploadedTestament.mime : '',
+    testamentFilename: uploadedTestament ? uploadedTestament.filename : '',
+    testamentAction: uploadedTestament ? 'set' : (removeTestamentFile ? 'clear' : 'keep'),
     isPublished: body.isPublished === 'on' || body.isPublished === 'true' || body.isPublished === '1',
     sortOrder,
   };
@@ -161,6 +165,38 @@ async function parseMartyrForm(body, { existingId = null, uploadedImage = null, 
 
 const MARTYR_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 const MARTYR_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const TESTAMENT_MAX_BYTES = 5 * 1024 * 1024;
+const TESTAMENT_MIMES = ['application/pdf', 'text/plain', ...MARTYR_IMAGE_MIMES];
+
+function detectTestamentMime(buffer, originalname = '') {
+  if (!buffer || buffer.length === 0) return null;
+  if (buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '%PDF-') return 'application/pdf';
+  const imageMime = detectImageMime(buffer);
+  if (imageMime) return imageMime;
+  if (/\.txt$/i.test(String(originalname || ''))) {
+    if (buffer.includes(0)) return null;
+    try {
+      new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+      return 'text/plain';
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function sanitizeTestamentFilename(originalname, mime) {
+  const cleaned = String(originalname || '')
+    .replace(/[\\/<>:"|?*\u0000-\u001f]/g, '_')
+    .trim()
+    .slice(0, 120);
+  if (cleaned) return cleaned;
+  const extByMime = {
+    'application/pdf': '.pdf', 'text/plain': '.txt',
+    'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif',
+  };
+  return `testament${extByMime[mime] || ''}`;
+}
 
 function detectImageMime(buffer) {
   if (!buffer || buffer.length < 12) return null;
@@ -173,11 +209,14 @@ function detectImageMime(buffer) {
 
 const martyrUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MARTYR_IMAGE_MAX_BYTES, files: 1 },
+  limits: { fileSize: TESTAMENT_MAX_BYTES, files: 2 },
   fileFilter: (req, file, cb) => {
-    if (MARTYR_IMAGE_MIMES.includes(file.mimetype)) return cb(null, true);
-    const err = new Error('invalid_image_type');
-    err.code = 'INVALID_IMAGE_TYPE';
+    const allowed = file.fieldname === 'testamentFile'
+      ? TESTAMENT_MIMES.includes(file.mimetype)
+      : MARTYR_IMAGE_MIMES.includes(file.mimetype);
+    if (allowed) return cb(null, true);
+    const err = new Error('invalid_file_type');
+    err.code = 'INVALID_FILE_TYPE';
     return cb(err);
   },
 });
@@ -190,18 +229,41 @@ function csrfValidAfterUpload(req) {
 
 function martyrImageUpload(mode) {
   return (req, res, next) => {
-    martyrUpload.single('image')(req, res, async (uploadErr) => {
+    martyrUpload.fields([
+      { name: 'image', maxCount: 1 },
+      { name: 'testamentFile', maxCount: 1 },
+    ])(req, res, async (uploadErr) => {
+      const imageFile = req.files && req.files.image ? req.files.image[0] : null;
+      const testamentFile = req.files && req.files.testamentFile ? req.files.testamentFile[0] : null;
       let message = '';
       if (uploadErr) {
         message = uploadErr.code === 'LIMIT_FILE_SIZE'
-          ? 'حجم تصویر بیش از حد مجاز (۲ مگابایت) است؛ تصویر کوچک‌تری انتخاب کنید.'
-          : 'فایل انتخاب‌شده تصویر معتبر نیست؛ فقط JPG، PNG، WebP یا GIF آپلود کنید.';
-      } else if (req.file && req.file.size > 0) {
-        const mime = detectImageMime(req.file.buffer);
-        if (!mime) {
-          message = 'فایل انتخاب‌شده تصویر معتبر نیست؛ فقط JPG، PNG، WebP یا GIF آپلود کنید.';
-        } else {
-          req.uploadedImage = { buffer: req.file.buffer, mime };
+          ? 'حجم یکی از فایل‌ها بیش از حد مجاز است؛ تصویر حداکثر ۲ مگابایت و فایل وصیت‌نامه حداکثر ۵ مگابایت باشد.'
+          : 'نوع یکی از فایل‌های انتخاب‌شده مجاز نیست؛ برای وصیت‌نامه فقط PDF، تصویر (JPG، PNG، WebP، GIF) یا فایل متنی (TXT) و برای تصویر فقط JPG، PNG، WebP یا GIF آپلود کنید.';
+      } else {
+        if (imageFile && imageFile.size > 0) {
+          if (imageFile.size > MARTYR_IMAGE_MAX_BYTES) {
+            message = 'حجم تصویر بیش از حد مجاز (۲ مگابایت) است؛ تصویر کوچک‌تری انتخاب کنید.';
+          } else {
+            const mime = detectImageMime(imageFile.buffer);
+            if (!mime) {
+              message = 'فایل انتخاب‌شده تصویر معتبر نیست؛ فقط JPG، PNG، WebP یا GIF آپلود کنید.';
+            } else {
+              req.uploadedImage = { buffer: imageFile.buffer, mime };
+            }
+          }
+        }
+        if (!message && testamentFile && testamentFile.size > 0) {
+          const mime = detectTestamentMime(testamentFile.buffer, testamentFile.originalname);
+          if (!mime) {
+            message = 'فایل وصیت‌نامه معتبر نیست؛ فقط PDF، تصویر (JPG، PNG، WebP، GIF) یا فایل متنی (TXT) با حجم حداکثر ۵ مگابایت آپلود کنید.';
+          } else {
+            req.uploadedTestament = {
+              buffer: testamentFile.buffer,
+              mime,
+              filename: sanitizeTestamentFilename(testamentFile.originalname, mime),
+            };
+          }
         }
       }
       if (message) {
@@ -209,7 +271,13 @@ function martyrImageUpload(mode) {
         if (mode === 'edit') {
           const existing = await store.getMartyrById(req.params.id).catch(() => null);
           if (!existing) return res.status(404).type('html').send(views.notFoundPage(res.locals.siteSettings || {}));
-          const merged = { ...existing, ...body, id: existing.id, slug: body.slug || existing.slug, hasImage: existing.hasImage };
+          const merged = {
+            ...existing, ...body, id: existing.id,
+            slug: body.slug || existing.slug,
+            hasImage: existing.hasImage,
+            hasTestamentFile: existing.hasTestamentFile,
+            testamentFilename: existing.testamentFilename,
+          };
           return res.status(400).type('html').send(views.martyrFormPage({
             admin: req.admin, csrfToken: req.csrfToken, martyr: merged, errors: [message], isEdit: true,
           }));
@@ -223,9 +291,8 @@ function martyrImageUpload(mode) {
       }
       return next();
     });
-  };
+  }
 }
-
 
 function createApp() {
   const app = express();
@@ -389,7 +456,7 @@ function createApp() {
 
   // تنظیمات سایت (متن‌های قابل ویرایش) برای همهٔ صفحات عمومی و پنل
   app.use(async (req, res, next) => {
-    if (req.path.endsWith('/image')) {
+    if (req.path.endsWith('/image') || req.path.endsWith('/testament-file')) {
       res.locals.siteSettings = {};
       return next();
     }
@@ -447,6 +514,22 @@ function createApp() {
     res.set('Cache-Control', 'public, max-age=3600');
     res.set('Content-Security-Policy', "default-src 'none'; sandbox");
     return res.send(image.buffer);
+  }));
+
+  app.get('/martyrs/:slug/testament-file', asyncHandler(async (req, res) => {
+    const file = await store.getTestamentFile(req.params.slug);
+    if (!file) return res.status(404).type('text').send('فایل وصیت‌نامه‌ای یافت نشد');
+    if (!file.isPublished) {
+      const admin = await getCurrentAdmin(req);
+      if (!admin) return res.status(404).type('text').send('فایل وصیت‌نامه‌ای یافت نشد');
+    }
+    res.set('Content-Type', file.mime === 'text/plain' ? 'text/plain; charset=utf-8' : file.mime);
+    res.set('Content-Length', String(file.buffer.length));
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.filename || 'testament')}`);
+    return res.send(file.buffer);
   }));
 
   app.get('/martyrs/:slug', asyncHandler(async (req, res) => {
@@ -598,14 +681,14 @@ function createApp() {
   });
 
   app.post('/admin/martyrs', requireAdmin, martyrImageUpload('create'), asyncHandler(async (req, res) => {
-    const { data, errors } = await parseMartyrForm(req.body, { uploadedImage: req.uploadedImage || null });
+    const { data, errors } = await parseMartyrForm(req.body, { uploadedImage: req.uploadedImage || null, uploadedTestament: req.uploadedTestament || null });
     if (errors.length) {
       return res.status(400).type('html').send(views.martyrFormPage({
         admin: req.admin, csrfToken: req.csrfToken, martyr: data, errors, isEdit: false,
       }));
     }
     const created = await store.createMartyr(data);
-    await store.addAudit({ userId: req.admin.id, username: req.admin.username, action: 'martyr.create', details: `شهید ${created.fullName} (${created.slug})${req.uploadedImage ? ' + تصویر آپلودشده' : ''}`, ip: req.ip || '' });
+    await store.addAudit({ userId: req.admin.id, username: req.admin.username, action: 'martyr.create', details: `شهید ${created.fullName} (${created.slug})${req.uploadedImage ? ' + تصویر آپلودشده' : ''}${req.uploadedTestament ? ' + فایل وصیت‌نامه' : ''}`, ip: req.ip || '' });
     return res.redirect('/admin/martyrs?notice=created');
   }));
 
@@ -624,6 +707,8 @@ function createApp() {
       existingId: existing.id,
       uploadedImage: req.uploadedImage || null,
       removeImage: req.body.removeImage === 'on' || req.body.removeImage === '1',
+      uploadedTestament: req.uploadedTestament || null,
+      removeTestamentFile: req.body.removeTestamentFile === 'on' || req.body.removeTestamentFile === '1',
     });
     if (errors.length) {
       return res.status(400).type('html').send(views.martyrFormPage({

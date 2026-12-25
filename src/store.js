@@ -49,6 +49,7 @@ const MARTYR_SELECT = [
   'id', 'slug', 'full_name', 'father_name', 'birth_date', 'birth_place', 'martyrdom_date',
   'martyrdom_place', 'operation', 'role', 'biography', 'testament', 'image_url',
   '(image_data IS NOT NULL) AS has_image', 'image_mime', 'is_published', 'sort_order',
+  '(testament_data IS NOT NULL) AS has_testament_file', 'testament_mime', 'testament_filename',
   'created_at', 'updated_at',
 ].join(', ');
 
@@ -70,6 +71,9 @@ function rowToMartyr(row) {
     imageUrl: row.image_url || '',
     hasImage: row.has_image !== undefined && row.has_image !== null ? Boolean(row.has_image) : Boolean(row.image_data),
     imageMime: row.image_mime || '',
+    hasTestamentFile: row.has_testament_file !== undefined && row.has_testament_file !== null ? Boolean(row.has_testament_file) : Boolean(row.testament_data),
+    testamentMime: row.testament_mime || '',
+    testamentFilename: row.testament_filename || '',
     isPublished: Boolean(row.is_published),
     sortOrder: Number(row.sort_order || 0),
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : '',
@@ -79,8 +83,15 @@ function rowToMartyr(row) {
 
 function jsonRowToMartyr(m) {
   if (!m) return null;
-  const { imageDataBase64, ...rest } = m;
-  return { ...rest, hasImage: Boolean(imageDataBase64), imageMime: m.imageMime || '' };
+  const { imageDataBase64, testamentDataBase64, ...rest } = m;
+  return {
+    ...rest,
+    hasImage: Boolean(imageDataBase64),
+    imageMime: m.imageMime || '',
+    hasTestamentFile: Boolean(testamentDataBase64),
+    testamentMime: m.testamentMime || '',
+    testamentFilename: m.testamentFilename || '',
+  };
 }
 
 function rowToUser(row, { withSecrets = false } = {}) {
@@ -174,6 +185,9 @@ class Store {
       );
       ALTER TABLE martyrs ADD COLUMN IF NOT EXISTS image_data BYTEA;
       ALTER TABLE martyrs ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT '';
+      ALTER TABLE martyrs ADD COLUMN IF NOT EXISTS testament_data BYTEA;
+      ALTER TABLE martyrs ADD COLUMN IF NOT EXISTS testament_mime TEXT NOT NULL DEFAULT '';
+      ALTER TABLE martyrs ADD COLUMN IF NOT EXISTS testament_filename TEXT NOT NULL DEFAULT '';
       CREATE INDEX IF NOT EXISTS idx_martyrs_published_sort ON martyrs (is_published, sort_order, id);
       CREATE INDEX IF NOT EXISTS idx_martyrs_operation ON martyrs (operation);
 
@@ -317,8 +331,9 @@ class Store {
     const { rows } = await this.pool.query(
       `INSERT INTO martyrs
         (slug, full_name, father_name, birth_date, birth_place, martyrdom_date, martyrdom_place,
-         operation, role, biography, testament, image_url, is_published, sort_order, image_data, image_mime)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         operation, role, biography, testament, image_url, is_published, sort_order, image_data, image_mime,
+         testament_data, testament_mime, testament_filename)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        RETURNING *`,
       [
         m.slug, m.fullName, m.fatherName || '', m.birthDate || '', m.birthPlace || '',
@@ -326,6 +341,7 @@ class Store {
         m.biography || '', m.testament || '', m.imageUrl || '',
         Boolean(m.isPublished), Number(m.sortOrder || 0),
         m.imageData || null, m.imageMime || '',
+        m.testamentData || null, m.testamentMime || '', m.testamentFilename || '',
       ]
     );
     return rowToMartyr(rows[0]);
@@ -434,6 +450,9 @@ class Store {
       imageUrl: data.imageUrl || '',
       imageDataBase64: data.imageData ? Buffer.from(data.imageData).toString('base64') : '',
       imageMime: data.imageMime || '',
+      testamentDataBase64: data.testamentData ? Buffer.from(data.testamentData).toString('base64') : '',
+      testamentMime: data.testamentMime || '',
+      testamentFilename: data.testamentFilename || '',
       isPublished: Boolean(data.isPublished),
       sortOrder: Number(data.sortOrder || 0),
       createdAt: now,
@@ -448,6 +467,7 @@ class Store {
     const safeId = Number(id);
     if (this.mode === 'postgres') {
       const imageAction = ['set', 'clear'].includes(data.imageAction) ? data.imageAction : 'keep';
+      const testamentAction = ['set', 'clear'].includes(data.testamentAction) ? data.testamentAction : 'keep';
       const { rows } = await this.pool.query(
         `UPDATE martyrs SET
           slug=$1, full_name=$2, father_name=$3, birth_date=$4, birth_place=$5,
@@ -455,7 +475,10 @@ class Store {
           biography=$10, testament=$11, image_url=$12, is_published=$13,
           sort_order=$14, updated_at=NOW(),
           image_data = CASE WHEN $16 = 'set' THEN $17 WHEN $16 = 'clear' THEN NULL ELSE image_data END,
-          image_mime = CASE WHEN $16 = 'set' THEN $18 WHEN $16 = 'clear' THEN '' ELSE image_mime END
+          image_mime = CASE WHEN $16 = 'set' THEN $18 WHEN $16 = 'clear' THEN '' ELSE image_mime END,
+          testament_data = CASE WHEN $19 = 'set' THEN $20 WHEN $19 = 'clear' THEN NULL ELSE testament_data END,
+          testament_mime = CASE WHEN $19 = 'set' THEN $21 WHEN $19 = 'clear' THEN '' ELSE testament_mime END,
+          testament_filename = CASE WHEN $19 = 'set' THEN $22 WHEN $19 = 'clear' THEN '' ELSE testament_filename END
          WHERE id=$15 RETURNING *`,
         [
           data.slug, data.fullName, data.fatherName || '', data.birthDate || '', data.birthPlace || '',
@@ -463,6 +486,7 @@ class Store {
           data.biography || '', data.testament || '', data.imageUrl || '',
           Boolean(data.isPublished), Number(data.sortOrder || 0), safeId,
           imageAction, data.imageData || null, data.imageMime || '',
+          testamentAction, data.testamentData || null, data.testamentMime || '', data.testamentFilename || '',
         ]
       );
       return rows[0] ? rowToMartyr(rows[0]) : null;
@@ -476,6 +500,15 @@ class Store {
     const imageMime = data.imageAction === 'set'
       ? data.imageMime || ''
       : data.imageAction === 'clear' ? '' : current.imageMime || '';
+    const testamentDataBase64 = data.testamentAction === 'set'
+      ? Buffer.from(data.testamentData).toString('base64')
+      : data.testamentAction === 'clear' ? '' : current.testamentDataBase64 || '';
+    const testamentMime = data.testamentAction === 'set'
+      ? data.testamentMime || ''
+      : data.testamentAction === 'clear' ? '' : current.testamentMime || '';
+    const testamentFilename = data.testamentAction === 'set'
+      ? data.testamentFilename || ''
+      : data.testamentAction === 'clear' ? '' : current.testamentFilename || '';
     this.data.martyrs[idx] = {
       ...current,
       slug: data.slug,
@@ -492,6 +525,9 @@ class Store {
       imageUrl: data.imageUrl || '',
       imageDataBase64,
       imageMime,
+      testamentDataBase64,
+      testamentMime,
+      testamentFilename,
       isPublished: Boolean(data.isPublished),
       sortOrder: Number(data.sortOrder || 0),
       updatedAt: new Date().toISOString(),
@@ -536,6 +572,35 @@ class Store {
       isPublished: Boolean(found.isPublished),
       mime: found.imageMime || 'image/jpeg',
       buffer: Buffer.from(found.imageDataBase64, 'base64'),
+      updatedAt: found.updatedAt || '',
+    };
+  }
+
+  async getTestamentFile(slug) {
+    if (this.mode === 'postgres') {
+      const { rows } = await this.pool.query(
+        'SELECT slug, is_published, testament_mime, testament_filename, testament_data, updated_at FROM martyrs WHERE slug = $1',
+        [slug]
+      );
+      const row = rows[0];
+      if (!row || !row.testament_data) return null;
+      return {
+        slug: row.slug,
+        isPublished: Boolean(row.is_published),
+        mime: row.testament_mime || 'application/pdf',
+        filename: row.testament_filename || '',
+        buffer: Buffer.isBuffer(row.testament_data) ? row.testament_data : Buffer.from(row.testament_data),
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : '',
+      };
+    }
+    const found = this.data.martyrs.find((m) => m.slug === slug);
+    if (!found || !found.testamentDataBase64) return null;
+    return {
+      slug: found.slug,
+      isPublished: Boolean(found.isPublished),
+      mime: found.testamentMime || 'application/pdf',
+      filename: found.testamentFilename || '',
+      buffer: Buffer.from(found.testamentDataBase64, 'base64'),
       updatedAt: found.updatedAt || '',
     };
   }

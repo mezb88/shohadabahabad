@@ -1633,3 +1633,18 @@ html[data-theme="dark"] .jp-day { color: #f2ead8; }
 html[data-theme="dark"] .jp-day:hover { background: #3a3226; color: #fff; }
 html[data-theme="dark"] .jp-day.is-today { color: var(--gold-bright); border-color: var(--gold); }
 html[data-theme="dark"] .jp-day.is-selected { background: var(--gold); color: #241a05; border-color: var(--gold); }
+
+/* ---------- فایل وصیت‌نامه ---------- */
+.will-file {
+  margin-top: 18px; padding: 16px 18px;
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  border: 1px dashed var(--line); border-radius: 16px; background: var(--gold-soft);
+}
+.will-file-text { margin: 0; font-weight: 700; color: var(--ink-2); flex: 1 1 260px; }
+.file-current { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.file-current-name { font-weight: 800; color: var(--ink-2); }
+.tag--file { background: var(--gold-soft); color: var(--gold-dark); margin-inline-start: 8px; }
+html[data-theme="dark"] .will-file { background: #2c261e; border-color: var(--line); }
+html[data-theme="dark"] .will-file-text,
+html[data-theme="dark"] .file-current-name { color: #f2ead8; }
+html[data-theme="dark"] .tag--file { background: #3a3226; color: var(--gold-bright); }
